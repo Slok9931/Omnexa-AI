@@ -6,7 +6,6 @@ const getCurrentUser = async () => {
         return data;
     }
     catch (error) {
-        console.error('Error fetching current user:', error);
         return null;
     }
 }
