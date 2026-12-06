@@ -22,6 +22,7 @@ app.use(cookieParser());
 
 app.use('/auth', proxy(process.env.AUTH_SERVICE_URL));
 app.use('/chat', protect, proxyHeader(process.env.CHAT_SERVICE_URL));
+app.use('/agent', protect, proxy(process.env.AGENT_SERVICE_URL));
 app.get('/me', protect, getCurrentUser);
 
 app.get('/', (req, res) => {
