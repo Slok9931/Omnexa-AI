@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import proxy from 'express-http-proxy';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { protect } from './middleware/auth.middleware.js';
+import protect from './middleware/auth.middleware.js';
 import { getCurrentUser } from './controllers/user.controller.js';
 
 dotenv.config();
