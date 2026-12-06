@@ -2,9 +2,11 @@ import { auth, googleProvider } from '../utils/firebase';
 import { signInWithPopup } from 'firebase/auth';
 import api from '../utils/axios';
 import { FcGoogle } from 'react-icons/fc';
+import { useSelector } from 'react-redux';
 
 function Home() {
-    const googleLogin = async (token) => {
+  const {user} = useSelector((state) => state.user);
+  const googleLogin = async (token) => {
     try {
       const {data} = await api.post('/auth/login', { token });
       console.log(data)
@@ -22,7 +24,7 @@ function Home() {
   }
   return (
     <div className="h-screen flex bg-[#0d0f14] text-white overflow-hidden">
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        {!user && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
             <div className="w-85 bg-[#13151c] border border-white/8 rounded-2xl p-7 flex flex-col gap-5">
                 <div className="flex flex-col gap-1 text-center">
                     <h2 className="text-[17px] font-semibold text-slate-100 tracking-tight">Welcome to Omnexa AI</h2>
@@ -33,7 +35,7 @@ function Home() {
                     Sign in with Google
                 </button>
             </div>
-        </div>
+        </div>}
     </div>
   )
 }

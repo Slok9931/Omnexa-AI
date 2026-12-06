@@ -2,7 +2,7 @@ import redis from '../../shared/redis/redis.js';
 
 const protect = async(req, res, next) => {
     try {
-        const sessionId = req.cookies?.session;
+        const sessionId = req.cookies?.sessionId;
         if (!sessionId) {
             return res.status(400).json({ message: 'Unauthorized: No session ID found' });
         }
