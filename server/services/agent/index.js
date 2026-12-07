@@ -1,9 +1,7 @@
 import express from 'express';
-import dotenv from 'dotenv';
 import connectDB from './config/db.js';
+import 'dotenv/config';
 import router from './routes/agent.route.js';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 8002;
 

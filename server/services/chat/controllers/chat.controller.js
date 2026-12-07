@@ -3,8 +3,11 @@ import Message from '../models/message.model.js';
 
 export const createConversation = async (req, res) => {
     try {
-        const userId = req.headers['X-User-Id'];
-        const conversation = new Conversation.create({ userId });
+        const userId = req.headers['x-user-id'];
+        if (!userId) {
+            return res.status(401).json({ message: 'Unauthorized: user ID not found' });
+        }
+        const conversation = await Conversation.create({ userId });
         return res.status(200).json(conversation);
     } catch (error) {
         return res.status(500).json({ message: `Error creating conversation: ${error.message}` });
@@ -23,8 +26,11 @@ export const updateConversation = async (req, res) => {
 
 export const getConversations = async (req, res) => {
     try {
-        const userId = req.headers['X-User-Id'];
-        const conversations = (await Conversation.find({ userId })).sort({ updatedAt: -1 });
+        const userId = req.headers['x-user-id'];
+        if (!userId) {
+            return res.status(401).json({ message: 'Unauthorized: user ID not found' });
+        }
+        const conversations = await Conversation.find({ userId }).sort({ updatedAt: -1 });
         return res.status(200).json(conversations);
     } catch (error) {
         return res.status(500).json({ message: `Error fetching conversations: ${error.message}` });
@@ -34,7 +40,7 @@ export const getConversations = async (req, res) => {
 export const saveMessage = async (req, res) => {
     try {
         const { conversationId, role, content } = req.body;
-        const message = new Message.create({ conversationId, role, content });
+        const message = await Message.create({ conversationId, role, content });
         return res.status(200).json(message);
     } catch (error) {
         return res.status(500).json({ message: `Error saving message: ${error.message}` });

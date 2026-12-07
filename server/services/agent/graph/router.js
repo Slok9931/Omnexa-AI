@@ -1,7 +1,7 @@
-import { getModels } from "../config/llmModels.js";
+import { getModel } from "../config/llmModels.js";
 
 export const router = async (state) => {
-    const llm = await getModels("router");
+    const llm = await getModel("router");
     const prompt = `You are a router agent.
     You are responsible for routing requests to the appropriate agent based on the user's intent.
     You have access to the following agents:
