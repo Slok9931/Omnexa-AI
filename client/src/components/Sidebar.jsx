@@ -38,7 +38,7 @@ function Sidebar() {
     >
       <div className="flex flex-col h-full">
         <div
-          className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5"} p-4 border-b border-white/8`}
+          className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5"} p-4`}
         >
           <button
             type="button"
