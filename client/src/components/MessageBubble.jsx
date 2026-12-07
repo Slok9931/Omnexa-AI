@@ -1,11 +1,14 @@
 import React from 'react'
+import Markdown from 'react-markdown'
 
 function MessageBubble({role, content}) {
   const isUSer = role === 'user';
   return (
     <div className={`flex ${isUSer ? 'justify-end' : 'justify-start'} mb-2`}>
       <div className={`max-w-[72%] px-4 py-2.5 rounded-2xl text-[13.5px] leading-relaxed ${isUSer ? 'bg-linear-to-br from-indigo-500 to-violet-700 text-white rounded-tr-sm' : 'bg-white/4 border border-white/7 text-slate-200 rounded-tl-sm'}`}>
-        {content}
+        <Markdown>
+          {content}
+        </Markdown>
       </div>
     </div>
   )
