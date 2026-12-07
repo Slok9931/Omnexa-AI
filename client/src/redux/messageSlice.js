@@ -4,6 +4,7 @@ const messageSlice = createSlice({
   name: 'message',
   initialState: {
     messages: [],
+    localRevision: 0,
   },
   reducers: {
     setMessages: (state, action) => {
@@ -11,6 +12,7 @@ const messageSlice = createSlice({
     },
     addMessage: (state, action) => {
       state.messages.push(action.payload);
+      state.localRevision += 1;
     },
   },
 });

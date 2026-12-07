@@ -9,8 +9,8 @@ function ChatMessage() {
     <div className="flex-1 overflow-y-auto p-6 space-y-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
       {selectedConversation && messages.length > 0 ? (
         <div className="">
-            {messages?.map((message) => (
-                <div>
+            {messages?.map((message, index) => (
+              <div key={message?._id ?? `${message?.role}-${index}`}>
                     <MessageBubble role={message?.role} content={message?.content} />
                 </div>
             ))}

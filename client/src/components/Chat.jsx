@@ -1,4 +1,4 @@
-import { React, useEffect } from "react";
+import { useEffect, useRef } from "react";
 import ChatNav from "./ChatNav";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
@@ -8,16 +8,31 @@ import { setMessages } from "../redux/messageSlice";
 
 function Chat() {
   const { selectedConversation } = useSelector((state) => state.conversation);
+  const { localRevision } = useSelector((state) => state.message);
   const dispatch = useDispatch();
+  const localRevisionRef = useRef(localRevision);
+  localRevisionRef.current = localRevision;
+  const selectedConversationId = selectedConversation?._id;
+
   useEffect(() => {
+    let cancelled = false;
+    dispatch(setMessages([]));
+
     const getMes = async () => {
-      if (selectedConversation) {
-        const data = await getMessages(selectedConversation?._id);
-        dispatch(setMessages(data));
+      if (selectedConversationId) {
+        const revisionAtRequest = localRevisionRef.current;
+        const data = await getMessages(selectedConversationId);
+        if (!cancelled && localRevisionRef.current === revisionAtRequest) {
+          dispatch(setMessages(data));
+        }
       }
     };
     getMes();
-  }, [selectedConversation]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedConversationId, dispatch]);
   return (
     <div className="flex-1 flex flex-col">
       <ChatNav />

@@ -3,8 +3,9 @@ import { useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux';
 import { sendMessage } from '../features/sendMessage';
 import { createConversation } from '../features/createConversation';
-import { addConversation, setSelectedConversation } from '../redux/conversationSlice';
+import { addConversation, setConversationTitle, setSelectedConversation } from '../redux/conversationSlice';
 import { addMessage } from '../redux/messageSlice';
+import { updateConversation } from '../features/updateConversation';
 
 function ChatInput() {
   const [value, setValue] = useState('');
@@ -15,7 +16,6 @@ function ChatInput() {
   const sendMes = async() => {
     const prompt = value.trim();
     if (!prompt || sendInProgress.current) return;
-
     sendInProgress.current = true;
     setIsSending(true);
     try {
@@ -26,10 +26,15 @@ function ChatInput() {
         dispatch(addConversation(conversation));
         dispatch(setSelectedConversation(conversation));
       }
-
+      if (conversation.title === 'New Conversation') {
+        const title = prompt.substring(0, 20) + "...";
+        await updateConversation({ id: conversation._id, title });
+        dispatch(setConversationTitle({ id: conversation._id, title }));
+        conversation = { ...conversation, title };
+        dispatch(setSelectedConversation(conversation));
+      }
       dispatch(addMessage({ role: 'user', content: value.trim() }));
       setValue('');
-
       const response = await sendMessage({
         conversationId: conversation._id,
         prompt,
