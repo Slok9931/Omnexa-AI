@@ -5,7 +5,6 @@ export const createConversation = async () => {
         const {data} = await api.get("/chat/create-conversation")
         return data;
     } catch (error) {
-        console.log("Error creating conversation:", error);
         return null;
     }
 }
