@@ -30,6 +30,7 @@ function Sidebar() {
     const newConversation = await createConversation();
     if (newConversation) {
       dispatch(addConversation(newConversation));
+      dispatch(setSelectedConversation(newConversation));
     }
   };
   return (
