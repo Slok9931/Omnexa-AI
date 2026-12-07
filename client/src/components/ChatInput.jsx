@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { sendMessage } from '../features/sendMessage';
 import { createConversation } from '../features/createConversation';
 import { addConversation, setSelectedConversation } from '../redux/conversationSlice';
+import { addMessage } from '../redux/messageSlice';
 
 function ChatInput() {
   const [value, setValue] = useState('');
@@ -26,12 +27,17 @@ function ChatInput() {
         dispatch(setSelectedConversation(conversation));
       }
 
+      dispatch(addMessage({ role: 'user', content: value.trim() }));
+      setValue('');
+
       const response = await sendMessage({
         conversationId: conversation._id,
         prompt,
       });
-      console.log("Message sent response:", response);
-      if (response) setValue('');
+      if (typeof response?.response === 'string') {
+        dispatch(addMessage({ role: 'assistant', content: response.response }));
+        setValue('');
+      }
     } finally {
       sendInProgress.current = false;
       setIsSending(false);
