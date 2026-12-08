@@ -41,8 +41,8 @@ function ChatInput() {
         prompt,
         agent: selectedAgent,
       });
-      if (typeof response?.response === 'string') {
-        dispatch(addMessage({ role: 'assistant', content: response.response }));
+          if (typeof response?.answer === 'string') {
+        dispatch(addMessage({ role: 'assistant', content: response.answer, images: response.images }));
         setValue('');
       }
     } finally {

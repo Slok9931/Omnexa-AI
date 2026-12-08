@@ -14,6 +14,10 @@ const messageSchema = new mongoose.Schema({
     content: {
         type: String,
         required: true
+    },
+    images: {
+        type: [String],
+        default: []
     }
 }, { timestamps: true });
 

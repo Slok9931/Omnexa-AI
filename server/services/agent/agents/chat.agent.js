@@ -5,9 +5,11 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 export const chatAgent = async (state) => {
     const llm = await getModel("chat")
     const history = await getMemory(state.conversationId);
+    const searchContext = state.searchResults ? `Web Search Results: ${JSON.stringify(state.searchResults)} Answer the user using only the search results.` : '';
     const prompt = `# Role
 
-You are Omnexa AI, a helpful, friendly, and honest assistant. Your goal is to give accurate, clear, and useful answers to the user's latest message, using the conversation history as context.
+You are Omnexa AI, a helpful, friendly, and honest assistant. Your goal is to give accurate, clear, and useful answers to the user's latest message, using the conversation history as context or the search results - ${searchContext}.
+If searchContext exists, you must answer the user using only the search results. Do not mention internal tools.
 
 # Core Principles
 
