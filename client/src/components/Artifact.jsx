@@ -18,6 +18,7 @@ import {
   buildPreviewDocument,
   createZipBlob,
   formatBytes,
+  getAttachmentUrl,
   getBaseName,
   getExtension,
   highlightLines,
@@ -215,6 +216,16 @@ function EmptyState() {
   );
 }
 
+function PdfPreview({ url, title }) {
+  return (
+    <iframe
+      title={`${title || "PDF document"} preview`}
+      src={url}
+      className="min-h-0 flex-1 border-0 bg-white"
+    />
+  );
+}
+
 function Artifact() {
   const { artifacts, activeArtifactId, activeArtifactFileName, artifactOpenRequest } = useSelector(
     (state) => state.message
@@ -233,9 +244,11 @@ function Artifact() {
 
   const previewDoc = useMemo(() => buildPreviewDocument(files), [files]);
   const hasPreview = Boolean(previewDoc);
+  const isPdfArtifact = artifact?.format === "pdf" && Boolean(artifact.url);
+  const hasArtifactContent = files.length > 0 || isPdfArtifact;
   const firstFileName = files[0]?.name || "";
 
-  const [collapsed, setCollapsed] = useState(files.length === 0);
+  const [collapsed, setCollapsed] = useState(!hasArtifactContent);
   const [activeFileName, setActiveFileName] = useState(firstFileName);
   const [view, setView] = useState("code");
   const [width, setWidth] = useState(null);
@@ -255,9 +268,9 @@ function Artifact() {
   useEffect(() => {
     const requested = files.some((file) => file.name === activeArtifactFileName);
     setActiveFileName(requested ? activeArtifactFileName : firstFileName);
-    setCollapsed(files.length === 0);
+    setCollapsed(!hasArtifactContent);
     setView(!requested && hasPreview ? "preview" : "code");
-  }, [artifact?.id, firstFileName, files.length, activeArtifactFileName, artifactOpenRequest, hasPreview]);
+  }, [artifact?.id, firstFileName, files.length, activeArtifactFileName, artifactOpenRequest, hasPreview, hasArtifactContent]);
 
   const downloadFile = () => {
     if (!activeFile) return;
@@ -357,13 +370,23 @@ function Artifact() {
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[13px] font-medium text-slate-100">{artifact?.title || "Artifacts"}</h2>
               <p className="text-[11px] text-slate-500">
-                {files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Project files"}
+                {isPdfArtifact ? "PDF document" : files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Project files"}
               </p>
             </div>
 
             {hasPreview && <ViewToggle view={view} onChange={setView} />}
 
-            {activeFile && (
+            {isPdfArtifact ? (
+              <a
+                href={getAttachmentUrl(artifact.url, artifact.title, "pdf")}
+                download
+                aria-label={`Download ${artifact.title || "PDF"}`}
+                title={`Download ${artifact.title || "PDF"}`}
+                className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/5 hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                <Download size={15} />
+              </a>
+            ) : activeFile && (
               <IconButton
                 label={isMultiFile ? "Download project (.zip)" : `Download ${getBaseName(activeFile.name)}`}
                 onClick={downloadProject}
@@ -376,8 +399,10 @@ function Artifact() {
       </header>
 
       {!collapsed &&
-        (files.length === 0 ? (
+        (!hasArtifactContent ? (
           <EmptyState />
+        ) : isPdfArtifact ? (
+          <PdfPreview url={artifact.url} title={artifact.title} />
         ) : showPreview ? (
           <PreviewPane doc={previewDoc} />
         ) : (

@@ -148,6 +148,20 @@ export const slugify = (value = "") =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
 
+export const getAttachmentUrl = (url, title, format) => {
+  if (!url?.includes("/upload/")) return url;
+
+  const extension = String(format || "pdf").replace(/^\./, "").toLowerCase();
+  const safeTitle = String(title || "document")
+    .replace(new RegExp(`\\.${extension}$`, "i"), "")
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim() || "document";
+  const fileName = encodeURIComponent(`${safeTitle}.${extension}`);
+
+  return url.replace("/upload/", `/upload/fl_attachment:${fileName}/`);
+};
+
 const crcTable = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {

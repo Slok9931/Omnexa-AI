@@ -18,8 +18,9 @@ const messageSlice = createSlice({
       state.localRevision += 1;
     },
     setArtifacts: (state, action) => {
-      // Downloadable files have no source to show in the side panel.
-      state.artifacts = (action.payload || []).filter((artifact) => artifact.files?.length);
+      state.artifacts = (action.payload || []).filter(
+        (artifact) => artifact.files?.length || (artifact.format === 'pdf' && artifact.url)
+      );
       if (!state.artifacts.some((artifact) => artifact.id === state.activeArtifactId)) {
         state.activeArtifactId = state.artifacts.at(-1)?.id ?? null;
       }

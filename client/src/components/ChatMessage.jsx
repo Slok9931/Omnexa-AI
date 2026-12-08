@@ -17,7 +17,14 @@ function ChatMessage() {
               <div key={message?._id ?? `${message?.role}-${index}`}>
                     <MessageBubble role={message?.role} content={message?.content} images={message?.images} />
                     {message?.artifacts?.filter((artifact) => artifact.url).map((artifact) => (
-                      <FileCard key={artifact.url} {...artifact} />
+                      <FileCard
+                        key={artifact.url}
+                        {...artifact}
+                        onOpen={() => {
+                          dispatch(setArtifacts(message.artifacts));
+                          dispatch(openArtifact(artifact.id));
+                        }}
+                      />
                     ))}
                     {message?.artifacts?.some((artifact) => artifact.files?.length > 0) && (
                       <div className="mt-3 flex max-w-full flex-col items-start gap-2">
