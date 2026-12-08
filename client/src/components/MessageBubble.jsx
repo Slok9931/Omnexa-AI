@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Download } from "lucide-react";
 import Markdown from "./Markdown";
 import CopyButton from "./CopyButton";
 
@@ -31,23 +32,38 @@ function ImageGrid({ images, isUser, hasText, onOpen, onError }) {
   if (images.length === 0) return null;
   return (
     <div className={`flex flex-wrap gap-2.5 ${hasText ? "mb-3" : ""}`}>
-      {images.map((image) => (
-        <button
-          type="button"
-          key={image}
-          onClick={() => onOpen(image)}
-          aria-label="View image full size"
-          className="overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-        >
-          <img
-            src={image}
-            loading="lazy"
-            alt={isUser ? "Uploaded image" : "Generated image"}
-            onError={() => onError(image)}
-            className="h-28 w-40 cursor-zoom-in rounded-xl border border-white/10 object-cover transition duration-200 hover:scale-[1.03] hover:opacity-90 motion-reduce:transition-none motion-reduce:hover:scale-100"
-          />
-        </button>
-      ))}
+      {images.map((image) => {
+        const downloadUrl = image.replace("/upload/", "/upload/fl_attachment/");
+        return (
+          <div key={image} className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              onClick={() => onOpen(image)}
+              aria-label="View image full size"
+              className="overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+            >
+              <img
+                src={image}
+                loading="lazy"
+                alt={isUser ? "Uploaded image" : "Generated image"}
+                onError={() => onError(image)}
+                className="h-28 w-40 cursor-zoom-in rounded-xl border border-white/10 object-cover transition duration-200 hover:scale-[1.03] hover:opacity-90 motion-reduce:transition-none motion-reduce:hover:scale-100"
+              />
+            </button>
+            {!isUser && (
+              <a
+                href={downloadUrl}
+                download
+                aria-label="Download generated image"
+                className="inline-flex items-center gap-1.5 px-1 py-1 text-xs text-slate-400 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+              >
+                <Download size={14} aria-hidden="true" />
+                Download
+              </a>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
