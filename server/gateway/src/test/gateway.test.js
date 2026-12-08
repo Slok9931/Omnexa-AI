@@ -1,0 +1,115 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
+import request from 'supertest';
+import { createApp } from '../app.js';
+import { sessionKey } from '../../../shared/session.js';
+
+const silent = { error() {}, warn() {}, info() {}, debug() {} };
+const KEY = 'k'.repeat(20);
+
+const store = new Map();
+const redis = {
+  get: async (key) => store.get(key) ?? null,
+  incr: async (key) => store.set(key, (Number(store.get(key)) || 0) + 1).get(key),
+  expire: async () => 1,
+  ttl: async () => 30,
+  ping: async () => 'PONG',
+};
+
+let downstream;
+let gatewayServer;
+let base;
+
+before(async () => {
+  const stub = express();
+  stub.all('/echo', (req, res) =>
+    res.json({ userId: req.get('x-user-id') ?? null, internal: req.get('x-internal-key') ?? null, url: req.url }),
+  );
+  stub.get('/stream', (_req, res) => {
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    res.flushHeaders();
+    res.write('data: one\n\n');
+    setTimeout(() => res.end('data: two\n\n'), 400);
+  });
+  downstream = http.createServer(stub);
+  await new Promise((resolve) => downstream.listen(0, resolve));
+  const url = `http://127.0.0.1:${downstream.address().port}`;
+
+  const config = {
+    NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', INTERNAL_API_KEY: KEY,
+    AUTH_SERVICE_URL: url, CHAT_SERVICE_URL: url, AGENT_SERVICE_URL: url,
+    AGENT_RATE_LIMIT_MAX: 3, AGENT_RATE_LIMIT_WINDOW_SECONDS: 60,
+    AUTH_RATE_LIMIT_MAX: 100, AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
+  };
+  gatewayServer = createApp({ config, redis, logger: silent }).listen(0);
+  await new Promise((resolve) => gatewayServer.once('listening', resolve));
+  base = `http://127.0.0.1:${gatewayServer.address().port}`;
+  store.set(sessionKey('good'), JSON.stringify({ userId: 'u-1', name: 'Ada', email: 'ada@x.dev' }));
+});
+
+after(() => {
+  downstream.close();
+  gatewayServer.close();
+});
+
+const authed = (agent) => agent.set('Cookie', 'sessionId=good');
+
+test('protected routes answer 401 without a valid session', async () => {
+  assert.equal((await request(base).get('/chat/echo')).status, 401);
+  const bad = await request(base).get('/chat/echo').set('Cookie', 'sessionId=nope');
+  assert.equal(bad.status, 401);
+});
+
+test('/me maps the session to the client user shape', async () => {
+  const res = await authed(request(base).get('/me'));
+  assert.deepEqual(res.body, { _id: 'u-1', name: 'Ada', email: 'ada@x.dev' });
+});
+
+test('proxy sets identity headers and ignores spoofed ones', async () => {
+  const res = await authed(request(base).get('/chat/echo').set('X-User-Id', 'attacker').set('X-Internal-Key', 'forged'));
+  assert.equal(res.body.userId, 'u-1');
+  assert.equal(res.body.internal, KEY);
+  assert.equal(res.body.url, '/echo');
+});
+
+test('public auth route is proxied without identity', async () => {
+  const res = await request(base).get('/auth/echo').set('X-User-Id', 'attacker');
+  assert.equal(res.body.userId, null);
+});
+
+test('SSE is streamed through, not buffered', async () => {
+  const startedAt = Date.now();
+  const res = await fetch(`${base}/agent/stream`, { headers: { Cookie: 'sessionId=good' } });
+  const reader = res.body.getReader();
+  const first = await reader.read();
+  const firstAt = Date.now() - startedAt;
+  assert.match(new TextDecoder().decode(first.value), /one/);
+  assert.ok(firstAt < 300, `first chunk should arrive before the stream ends (took ${firstAt}ms)`);
+  await reader.cancel();
+});
+
+test('agent route is rate limited per user', async () => {
+  store.delete('ratelimit:agent:u-1');
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal((await authed(request(base).get('/agent/echo'))).status, 200);
+  }
+  const blocked = await authed(request(base).get('/agent/echo'));
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.code, 'RATE_LIMITED');
+});
+
+test('unavailable upstream becomes a clean 502', async () => {
+  const dead = createApp({
+    config: { NODE_ENV: 'test', CLIENT_URL: 'x', AUTH_SERVICE_URL: 'http://127.0.0.1:1', CHAT_SERVICE_URL: 'http://127.0.0.1:1', AGENT_SERVICE_URL: 'http://127.0.0.1:1', AGENT_RATE_LIMIT_MAX: 9, AGENT_RATE_LIMIT_WINDOW_SECONDS: 9, AUTH_RATE_LIMIT_MAX: 9, AUTH_RATE_LIMIT_WINDOW_SECONDS: 9 },
+    redis, logger: silent,
+  });
+  const res = await authed(request(dead).get('/chat/echo'));
+  assert.equal(res.status, 502);
+});
+
+test('health endpoints respond', async () => {
+  assert.equal((await request(base).get('/health')).body.status, 'ok');
+  assert.equal((await request(base).get('/ready')).status, 200);
+});

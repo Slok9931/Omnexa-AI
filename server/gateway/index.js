@@ -1,37 +1,15 @@
-import express from 'express';
-import dotenv from 'dotenv';
-import proxy from 'express-http-proxy';
-import cors from 'cors';
-import cookieParser from 'cookie-parser';
-import protect from './middleware/auth.middleware.js';
-import { getCurrentUser } from './controllers/user.controller.js';
-import { proxyHeader } from './utils/proxyHeader.js';
-import morgan from 'morgan';
+import { loadConfig } from './src/config.js';
+import { createApp } from './src/app.js';
+import { createLogger } from '../shared/logger.js';
+import { createRedis } from '../shared/redis/redis.js';
+import { registerGracefulShutdown } from '../shared/http/gracefulShutdown.js';
 
-dotenv.config();
+const config = loadConfig();
+const logger = createLogger('gateway', { level: config.LOG_LEVEL });
+const redis = createRedis(config.REDIS_URL, logger);
 
-const PORT = process.env.PORT || 8000;
-
-const app = express();
-
-app.use(cors({
-  origin: process.env.CLIENT_URL,
-  credentials: true
-}));
-
-app.use(morgan('dev'));
-
-app.use(cookieParser());
-
-app.use('/auth', proxy(process.env.AUTH_SERVICE_URL));
-app.use('/chat', protect, proxyHeader(process.env.CHAT_SERVICE_URL));
-app.use('/agent', protect, proxy(process.env.AGENT_SERVICE_URL));
-app.get('/me', protect, getCurrentUser);
-
-app.get('/', (req, res) => {
-  res.send({message: 'Hello from the Gateway!'});
+const server = createApp({ config, redis, logger }).listen(config.PORT, () => {
+  logger.info(`Gateway is running on port ${config.PORT}`);
 });
 
-app.listen(PORT, () => {
-  console.log(`Gateway is running on port ${PORT}`);
-});
+registerGracefulShutdown(server, logger, [() => redis.quit()]);
