@@ -10,6 +10,8 @@ const artifactSchema = new mongoose.Schema({
     title: {
         type: String,
     },
+    format: String,
+    url: String,
     files: [
         {
             name: {
