@@ -1,0 +1,104 @@
+.hljs {
+  color: #e2e8f0;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #7f8ca3;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-variable.language_ {
+  color: #c4b5fd;
+}
+
+.hljs-built_in,
+.hljs-type {
+  color: #67e8f9;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: #86efac;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: #fdba74;
+}
+
+.hljs-title,
+.hljs-section {
+  color: #7dd3fc;
+}
+
+.hljs-title.class_,
+.hljs-title.class_.inherited__ {
+  color: #fde68a;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: #a5b4fc;
+}
+
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: #fda4af;
+}
+
+.hljs-tag .hljs-attr,
+.hljs-tag .hljs-name {
+  color: inherit;
+}
+
+.hljs-tag .hljs-attr {
+  color: #a5b4fc;
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params {
+  color: #f1f5f9;
+}
+
+.hljs-operator,
+.hljs-punctuation,
+.hljs-meta {
+  color: #94a3b8;
+}
+
+.hljs-link {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
+.hljs-addition {
+  color: #86efac;
+  background: rgba(74, 222, 128, 0.12);
+}
+
+.hljs-deletion {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}
