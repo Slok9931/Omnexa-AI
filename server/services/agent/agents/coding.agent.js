@@ -17,6 +17,27 @@ export const codingAgent = async (state) => {
         User request: ${state.prompt}`);
         const intent = intentRes.content.trim().toUpperCase();
   if (intent == "CODE_GENERATION") {
+    const parseGeneratedProject = (content) => {
+      const text = Array.isArray(content)
+        ? content.map((part) => typeof part === "string" ? part : part?.text || "").join("")
+        : content;
+      if (typeof text !== "string") {
+        throw new Error("Code model returned no text for the generated project");
+      }
+
+      const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      const jsonStart = trimmed.indexOf("{");
+      const jsonEnd = trimmed.lastIndexOf("}");
+      if (jsonStart === -1 || jsonEnd <= jsonStart) {
+        throw new Error("Code model did not return a JSON project");
+      }
+
+      const project = JSON.parse(trimmed.slice(jsonStart, jsonEnd + 1));
+      if (!Array.isArray(project.files)) {
+        throw new Error("Generated project JSON must contain a files array");
+      }
+      return project;
+    };
     const prompt = `# Role
 
 You are Omnexa AI's coding agent. You turn the user's request into a complete, working front-end project and return it as a single JSON object.
@@ -77,7 +98,7 @@ Before answering, silently verify:
 - Nothing is a placeholder.
 User request: ${state.prompt}`;
     const response = await codeLLM.invoke(prompt);
-    const data = JSON.parse(response.content);
+    const data = parseGeneratedProject(response.content);
     return {
       ...state,
       aiResponse: "Code generated successfully.",
@@ -85,6 +106,7 @@ User request: ${state.prompt}`;
         {
           id: Date.now(),
           type: "Project",
+          title: state.prompt,
           files: data.files || [],
         },
       ],

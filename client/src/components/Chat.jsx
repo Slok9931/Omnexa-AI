@@ -4,7 +4,7 @@ import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import { useDispatch, useSelector } from "react-redux";
 import { getMessages } from "../features/getMessages";
-import { setMessages } from "../redux/messageSlice";
+import { setMessages, setArtifacts } from "../redux/messageSlice";
 
 function Chat() {
   const { selectedConversation } = useSelector((state) => state.conversation);
@@ -24,6 +24,7 @@ function Chat() {
         const data = await getMessages(selectedConversationId);
         if (!cancelled && localRevisionRef.current === revisionAtRequest) {
           dispatch(setMessages(data));
+          dispatch(setArtifacts(data.artifacts || []));
         }
       }
     };

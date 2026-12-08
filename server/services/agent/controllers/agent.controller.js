@@ -17,6 +17,6 @@ export const agent = async(req, res) => {
         await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, { conversationId, role: 'assistant', content: response, images: result.images, artifacts: result.artifacts });
         return res.status(200).json({ answer: response, images: result?.images, artifacts: result?.artifacts });
     } catch (error) {
-        return res.status(500).json({ message: `Error in agent: ${error.message}` });
+        return res.status(500).json({ message: `Error while ${stage}: ${error.message}` });
     }
 }
