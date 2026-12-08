@@ -1,23 +1,77 @@
-import axios from 'axios';
-import { graph } from '../graph/graph.js';
-import { addMessage } from '../config/memory.js';
+import { z } from 'zod';
+import { AGENT_CHOICES } from '../../../shared/agents.js';
+import { normalizeError } from '../../../shared/http/errorHandler.js';
+import { createSSE } from '../utils/sse.js';
 
-export const agent = async(req, res) => {
+const MAX_ATTACHMENT_CHARS = 100_000;
+const MAX_TOTAL_ATTACHMENT_CHARS = 200_000;
+
+export const chatBodySchema = z
+  .object({
+    conversationId: z.string().regex(/^[a-f\d]{24}$/i, 'must be a valid id'),
+    prompt: z.string().max(20_000).optional(),
+    agent: z.enum(AGENT_CHOICES).default('auto'),
+    regenerate: z.boolean().default(false),
+    attachments: z
+      .array(z.object({ name: z.string().trim().min(1).max(200), content: z.string().max(MAX_ATTACHMENT_CHARS) }))
+      .max(5)
+      .default([]),
+  })
+  .refine((body) => body.regenerate || body.prompt?.trim(), { message: 'A prompt is required', path: ['prompt'] })
+  .refine(
+    (body) => body.attachments.reduce((sum, file) => sum + file.content.length, 0) <= MAX_TOTAL_ATTACHMENT_CHARS,
+    { message: 'Attachments are too large in total', path: ['attachments'] },
+  );
+
+export const createAgentController = ({ turns, logger }) => ({
+  /** POST /chat: waits for the whole answer and returns JSON (original contract + sources). */
+  chat: async (req, res) => {
+    const turn = await turns.prepare({ userId: req.userId, body: req.valid.body });
+    const result = await turns.execute(turn);
+    const { message } = result;
+    if (turn.isFirstTurn) turns.generateTitle(turn).catch(() => {});
+    res.json({
+      answer: message.content,
+      images: message.images,
+      artifacts: message.artifacts,
+      sources: message.sources,
+      message,
+    });
+  },
+
+  /**
+   * POST /chat/stream: Server-Sent Events.
+   *   meta {agent} -> status {message}* -> sources {sources}? -> token {text}*
+   *   -> done {message} -> title {title}?      (or `error {message, code}`)
+   */
+  stream: async (req, res) => {
+    // Errors here (not found, bad request) are still plain JSON responses.
+    const turn = await turns.prepare({ userId: req.userId, body: req.valid.body });
+
+    const sse = createSSE(res);
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) abort.abort();
+    });
+    sse.start();
+
     try {
-        const { prompt, conversationId, agent } = req.body;
-        if (!prompt?.trim() || !conversationId) {
-            return res.status(400).json({ message: 'A prompt and conversation ID are required' });
+      const result = await turns.execute(turn, { emit: sse.send, signal: abort.signal });
+      if (!result.aborted) {
+        sse.send('done', { message: result.message });
+        if (turn.isFirstTurn) {
+          const title = await turns.generateTitle(turn);
+          sse.send('title', { title });
         }
-        const { data: messages } = await axios.post(`${process.env.CHAT_SERVICE_URL}/get-messages`, { conversationId });
-        await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, { conversationId, role: 'user', content: prompt });
-        const result = await graph.invoke({ prompt, conversationId, messages, agent });
-        const response = result?.aiResponse;
-        await addMessage(conversationId, 'user', prompt);
-        await addMessage(conversationId, 'assistant', response);
-        await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, { conversationId, role: 'assistant', content: response, images: result.images, artifacts: result.artifacts });
-        return res.status(200).json({ answer: response, images: result?.images, artifacts: result?.artifacts });
+      }
     } catch (error) {
-        console.error('Agent request failed:', error);
-        return res.status(500).json({ message: `Agent request failed: ${error.message}` });
+      if (!abort.signal.aborted) {
+        const { message, code, status } = normalizeError(error, { exposeInternals: false });
+        logger.error({ err: error, requestId: req.id }, 'agent turn failed');
+        sse.send('error', { message, code, status });
+      }
+    } finally {
+      sse.close();
     }
-}
+  },
+});

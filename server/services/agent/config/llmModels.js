@@ -1,26 +1,43 @@
-import { ChatGroq } from "@langchain/groq";
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { ChatOpenRouter } from "@langchain/openrouter";
+import { ChatGroq } from '@langchain/groq';
+import { ChatOpenRouter } from '@langchain/openrouter';
 
-const groq = new ChatGroq({
-  model: "openai/gpt-oss-120b"
-});
+/**
+ * Model registry. Clients are built on first use (so the service boots, and
+ * tests run, without every API key) and cached afterwards.
+ *
+ * Roles:
+ *   chat/pdf/ppt/image/diagram -> main Groq model
+ *   router/title/intent        -> fast model (defaults to the main one)
+ *   coding                     -> OpenRouter coding model
+ */
+const cache = new Map();
+const overrides = new Map();
 
-const gemini = new ChatGoogleGenerativeAI({
-  model: "gemini-2.5-flash",
-});
-
-const openrouter = new ChatOpenRouter({
-  model: "deepseek/deepseek-chat",
-  temperature: 0,
-  maxTokens: 2500,
-});
-
-export const getModel = async (agent) => {
-  switch (agent) {
-    case "coding":
-      return openrouter;
-    default:
-      return groq;
-  }
+const builders = {
+  main: () => new ChatGroq({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b' }),
+  fast: () =>
+    new ChatGroq({
+      model: process.env.GROQ_FAST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+      temperature: 0,
+    }),
+  coding: () =>
+    new ChatOpenRouter({
+      model: process.env.CODING_MODEL || 'deepseek/deepseek-chat',
+      temperature: 0,
+      maxTokens: Number(process.env.CODING_MAX_TOKENS) || 6000,
+    }),
 };
+
+const KIND_BY_ROLE = { router: 'fast', title: 'fast', intent: 'fast', coding: 'coding' };
+
+export const getModel = async (role) => {
+  if (overrides.has(role)) return overrides.get(role);
+  if (overrides.has('*')) return overrides.get('*');
+  const kind = KIND_BY_ROLE[role] ?? 'main';
+  if (!cache.has(kind)) cache.set(kind, builders[kind]());
+  return cache.get(kind);
+};
+
+/** Test seam: replace the model for a role (or every role with "*"). Pass null to clear. */
+export const overrideModel = (role, model) => (model ? overrides.set(role, model) : overrides.delete(role));
+export const clearModelOverrides = () => overrides.clear();

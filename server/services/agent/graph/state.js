@@ -1,12 +1,20 @@
 import { Annotation } from '@langchain/langgraph';
 
+/** Shared state flowing through the graph. Each field is last-write-wins. */
 export const agentState = Annotation.Root({
-    prompt: Annotation(),
-    messages: Annotation(),
-    aiResponse: Annotation(),
-    agent: Annotation(),
-    conversationId: Annotation(),
-    searchResults: Annotation(),
-    images: Annotation(),
-    artifacts: Annotation(),
-})
+  /** What the user typed. */
+  rawPrompt: Annotation(),
+  /** rawPrompt plus any attached file contents; what the models read. */
+  prompt: Annotation(),
+  attachments: Annotation(),
+  /** Earlier messages of the conversation (excludes the current prompt). */
+  messages: Annotation(),
+  instructions: Annotation(),
+  conversationId: Annotation(),
+  agent: Annotation(),
+  aiResponse: Annotation(),
+  searchResults: Annotation(),
+  sources: Annotation(),
+  images: Annotation(),
+  artifacts: Annotation(),
+});

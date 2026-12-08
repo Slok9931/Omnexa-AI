@@ -1,0 +1,120 @@
+import { badRequest } from '../../../shared/errors.js';
+import { getModel } from '../config/llmModels.js';
+import { composePrompt } from '../utils/prompt.js';
+import { contentToText, truncate } from '../utils/text.js';
+
+const HISTORY_FETCH_LIMIT = 40;
+const FALLBACK_TITLE_CHARS = 40;
+
+/**
+ * One conversation turn, split in two so the HTTP layer can still answer with
+ * a normal JSON error (404, 400) before it commits to a streaming response:
+ *
+ *   prepare()  - ownership check, load history, persist the user message
+ *   execute()  - run the agent graph, persist the assistant message
+ */
+export const createTurnService = ({ graph, chatClient, authClient, logger }) => {
+  const prepare = async ({ userId, body }) => {
+    const { conversationId, regenerate, agent, attachments = [] } = body;
+
+    // Fetching first doubles as the ownership check (404 for foreign ids).
+    const stored = await chatClient.getMessages(userId, conversationId, {
+      limit: HISTORY_FETCH_LIMIT,
+      includeAttachmentContent: true,
+    });
+
+    let history = stored;
+    let prompt = body.prompt?.trim();
+    let turnAttachments = attachments;
+
+    if (regenerate) {
+      const lastUserIndex = stored.findLastIndex((message) => message.role === 'user');
+      if (lastUserIndex === -1) throw badRequest('There is no message to regenerate');
+      // Drop every reply after the last user message, then answer it again.
+      for (const reply of stored.slice(lastUserIndex + 1)) {
+        await chatClient.deleteMessage(userId, conversationId, reply._id);
+      }
+      history = stored.slice(0, lastUserIndex);
+      prompt = stored[lastUserIndex].content;
+      turnAttachments = stored[lastUserIndex].attachments ?? [];
+    } else {
+      await chatClient.saveMessage(userId, {
+        conversationId,
+        role: 'user',
+        content: prompt,
+        attachments: turnAttachments.map(({ name, content }) => ({ name, size: content.length, content })),
+      });
+    }
+
+    const preferences = await authClient.getPreferences(userId);
+    return {
+      userId,
+      conversationId,
+      agent,
+      prompt,
+      attachments: turnAttachments,
+      history,
+      isFirstTurn: stored.length === 0 && !regenerate,
+      instructions: preferences.customInstructions ?? '',
+    };
+  };
+
+  const execute = async (turn, { emit = () => {}, signal } = {}) => {
+    let result;
+    try {
+      result = await graph.invoke(
+        {
+          rawPrompt: turn.prompt,
+          prompt: composePrompt(turn.prompt, turn.attachments),
+          attachments: turn.attachments,
+          messages: turn.history,
+          conversationId: turn.conversationId,
+          instructions: turn.instructions,
+          agent: turn.agent,
+        },
+        // The signal is passed via `configurable` only. Handing it to LangGraph
+        // itself would abort the whole run and discard the partial answer;
+        // nodes observe it and return what they have so far instead.
+        { configurable: { emit, signal } },
+      );
+    } catch (error) {
+      if (signal?.aborted) return { aborted: true };
+      throw error;
+    }
+
+    const answer = result?.aiResponse ?? '';
+    if (signal?.aborted && !answer.trim()) return { aborted: true };
+
+    const message = await chatClient.saveMessage(turn.userId, {
+      conversationId: turn.conversationId,
+      role: 'assistant',
+      content: answer,
+      images: result.images ?? [],
+      artifacts: result.artifacts ?? [],
+      sources: result.sources ?? [],
+      agent: result.agent,
+    });
+    return { aborted: Boolean(signal?.aborted), message, agent: result.agent };
+  };
+
+  /** A short title for the first exchange. Never throws: a title is cosmetic. */
+  const generateTitle = async ({ userId, conversationId, prompt }) => {
+    let title = truncate(prompt.replace(/\s+/g, ' ').trim(), FALLBACK_TITLE_CHARS);
+    try {
+      const llm = await getModel('title');
+      const response = await llm.invoke(
+        `Write a title of at most 5 words for a conversation that starts with the message below. ` +
+          `Reply with the title only: no quotes, no trailing punctuation, same language as the message.\n\n` +
+          `Message: ${truncate(prompt, 600)}`,
+      );
+      const generated = contentToText(response.content).split('\n')[0].replace(/^["'“”\s]+|["'“”.\s]+$/g, '');
+      if (generated && generated.length <= 80) title = generated;
+    } catch (error) {
+      logger?.warn({ err: error }, 'title generation failed, using fallback');
+    }
+    await chatClient.renameConversation(userId, conversationId, title);
+    return title;
+  };
+
+  return { prepare, execute, generateTitle };
+};

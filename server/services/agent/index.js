@@ -1,20 +1,22 @@
-import express from 'express';
-import connectDB from './config/db.js';
-import 'dotenv/config';
-import router from './routes/agent.route.js';
+import { loadConfig } from './config/env.js';
+import { createApp } from './app.js';
+import { graph } from './graph/graph.js';
+import { createChatClient, createAuthClient } from './clients/chatClient.js';
+import { createTurnService } from './services/turn.service.js';
+import { createLogger } from '../../shared/logger.js';
+import { registerGracefulShutdown } from '../../shared/http/gracefulShutdown.js';
 
-const PORT = process.env.PORT || 8003;
+const config = loadConfig();
+const logger = createLogger('agent', { level: config.LOG_LEVEL });
 
-const app = express();
-
-app.use(express.json());
-app.use("/", router);
-
-app.get('/', (req, res) => {
-  res.send({message: 'Hello from the Agent service!'});
+const turns = createTurnService({
+  graph,
+  logger,
+  chatClient: createChatClient({ baseURL: config.CHAT_SERVICE_URL, internalKey: config.INTERNAL_API_KEY }),
+  authClient: createAuthClient({ baseURL: config.AUTH_SERVICE_URL, internalKey: config.INTERNAL_API_KEY }),
 });
 
-app.listen(PORT, () => {
-  console.log(`Agent service is running on port ${PORT}`);
-  connectDB();
-});
+const app = createApp({ config, logger, turns });
+const server = app.listen(config.PORT, () => logger.info(`Agent service is running on port ${config.PORT}`));
+
+registerGracefulShutdown(server, logger);

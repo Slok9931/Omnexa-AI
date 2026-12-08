@@ -1,6 +1,12 @@
 import { getModel } from "../config/llmModels.js";
+import { customInstructionsBlock, selectHistory, toLangChainMessages } from "../utils/prompt.js";
+import { extractJson, truncate } from "../utils/text.js";
+import { SystemMessage, HumanMessage } from "@langchain/core/messages";
+import { getRuntime } from "./runtime.js";
+import { streamAnswer } from "./streaming.js";
 
-export const codingAgent = async (state) => {
+export const codingAgent = async (state, config) => {
+  const { emit, signal } = getRuntime(config);
   const intentLLM = await getModel("intent");
   const codeLLM = await getModel("coding");
   const intentRes = await intentLLM.invoke(`You are an intent classifier. Return one of these values: 
@@ -14,30 +20,10 @@ export const codingAgent = async (state) => {
         - CODE_TESTING
         - CODE_DEPLOYMENT
         - CODE_MAINTENANCE
-        User request: ${state.prompt}`);
-        const intent = intentRes.content.trim().toUpperCase();
-  if (intent == "CODE_GENERATION") {
-    const parseGeneratedProject = (content) => {
-      const text = Array.isArray(content)
-        ? content.map((part) => typeof part === "string" ? part : part?.text || "").join("")
-        : content;
-      if (typeof text !== "string") {
-        throw new Error("Code model returned no text for the generated project");
-      }
-
-      const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-      const jsonStart = trimmed.indexOf("{");
-      const jsonEnd = trimmed.lastIndexOf("}");
-      if (jsonStart === -1 || jsonEnd <= jsonStart) {
-        throw new Error("Code model did not return a JSON project");
-      }
-
-      const project = JSON.parse(trimmed.slice(jsonStart, jsonEnd + 1));
-      if (!Array.isArray(project.files)) {
-        throw new Error("Generated project JSON must contain a files array");
-      }
-      return project;
-    };
+        User request: ${state.rawPrompt}`);
+  const intent = String(intentRes.content).trim().toUpperCase();
+  if (intent.includes("CODE_GENERATION")) {
+    emit("status", { message: "Building your project…" });
     const prompt = `# Role
 
 You are Omnexa AI's coding agent. You turn the user's request into a complete, working front-end project and return it as a single JSON object.
@@ -52,7 +38,7 @@ Return exactly one JSON object in this shape and nothing else:
 - No markdown, no code fences, no explanations, no text before or after the JSON.
 - "name" is a relative file path, such as "index.html" or "src/App.jsx".
 - "content" is the full text of the file as one JSON string.
-- Escape every string correctly: \" for quotes, \\ for backslashes, \n for line breaks, \t for tabs. Never put a raw line break inside a string.
+- Escape every string correctly: \\" for quotes, \\\\ for backslashes, \\n for line breaks, \\t for tabs. Never put a raw line break inside a string.
 - Every file must be complete. No placeholders, no "rest of code here", no TODO comments.
 - If the request is not a project request or cannot be fulfilled, return {"files":[],"error":"<one short sentence>"}.
 
@@ -96,23 +82,20 @@ Before answering, silently verify:
 - File names match the links in index.html.
 - Every id and class used in CSS and JavaScript exists in the HTML.
 - Nothing is a placeholder.
+${customInstructionsBlock(state.instructions)}
 User request: ${state.prompt}`;
-    const response = await codeLLM.invoke(prompt);
-    const data = parseGeneratedProject(response.content);
+    const response = await codeLLM.invoke(prompt, { signal });
+    const data = extractJson(response.content, "project");
+    if (!Array.isArray(data.files) || (data.files.length === 0 && data.error)) {
+      return { aiResponse: data.error || "I could not turn that into a project. Could you add more detail?", artifacts: [], images: [] };
+    }
     return {
-      ...state,
       aiResponse: "Code generated successfully.",
-      artifacts: [
-        {
-          id: Date.now(),
-          type: "Project",
-          title: state.prompt,
-          files: data.files || [],
-        },
-      ],
+      images: [],
+      artifacts: [{ id: Date.now(), type: "Project", title: truncate(state.rawPrompt, 80), files: data.files }],
     };
   }
-  const response = await codeLLM.invoke(`# Role
+  const explainPrompt = `# Role
 
 You are Omnexa AI's coding assistant. You explain code, debug errors, review and improve code, and answer programming questions. You reply in clear Markdown.
 
@@ -162,12 +145,12 @@ The corrected or optimised code, only when the changes are non-trivial.
 - Keep the user's language, framework, versions, naming, and style. Do not rewrite parts that were not part of the question.
 - If the improved code is under about 60 lines, give it complete and runnable. If it is longer, show only the changed parts with enough surrounding context, and say where they go.
 - Name the file in the sentence before the code block when it matters.
-- Add comments in
-User's request: ${state.prompt}`);
-    const data = response.content;
-    return {
-        ...state,
-        aiResponse: data,
-        artifacts: []
-    };
+- Add comments in the code only where the logic is not obvious.`;
+  const messages = [
+    new SystemMessage(`${explainPrompt}${customInstructionsBlock(state.instructions)}`),
+    ...toLangChainMessages(selectHistory(state.messages)),
+    new HumanMessage(state.prompt),
+  ];
+  const { text } = await streamAnswer({ llm: codeLLM, messages, emit, signal });
+  return { aiResponse: text, artifacts: [], images: [] };
 };
