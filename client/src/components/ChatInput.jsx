@@ -123,19 +123,30 @@ function ChatInput() {
             <button
               key={agent.id}
               onClick={() => setSelectedAgent(agent.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs fornt-medium border transition-all cursor-pointer ${selectedAgent === agent.id ? "bg-linear-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "bg-white/3 text-slate-400 border-white/6 hover:bg-white/7"}`}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer ${selectedAgent === agent.id ? "bg-linear-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "bg-white/3 text-slate-400 border-white/6 hover:bg-white/7"}`}
             >
               <agent.icon size={16} />
               {agent.label}
             </button>
           ))}
         </div>
+        {isSending && (
+          <p role="status" className="animate-pulse text-xs text-indigo-300 motion-reduce:animate-none">
+            Working on it. Files and images can take a minute.
+          </p>
+        )}
         <textarea
           className="w-full scrollbar-none [&::-webkit-scrollbar]:hidden disabled:opacity-50 bg-transparent text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed resize-none outline-none"
           placeholder="Ask anything..."
           rows={2}
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              sendMes();
+            }
+          }}
         />
         <div className="flex items-center justify-between">
           <button className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:scale-105 -ml-2 transition-all duration-150 bg-transparent cursor-pointer">
