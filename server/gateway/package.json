@@ -1,14 +1,12 @@
 {
-  "name": "gateway",
+  "name": "@omnexa/gateway",
   "version": "1.0.0",
-  "description": "",
+  "description": "API gateway: sessions, rate limiting and request routing",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon index.js"
+    "dev": "nodemon --watch . --ext js,json index.js",
+    "start": "node index.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "type": "module",
   "dependencies": {
     "cookie-parser": "^1.4.7",
@@ -17,7 +15,10 @@
     "express": "^5.3.0",
     "express-http-proxy": "^2.1.2",
     "mongoose": "^9.13.2",
-    "morgan": "^1.12.1",
-    "nodemon": "^3.1.14"
+    "morgan": "^1.12.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "nodemon": "^3.1.9"
   }
 }
