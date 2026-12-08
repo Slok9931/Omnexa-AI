@@ -8,11 +8,11 @@ import { INTERNAL_KEY_HEADER, USER_ID_HEADER } from '../../shared/http/internalA
  * a browser can never spoof `X-User-Id`; they are then set from the verified
  * session. Responses are streamed (needed for Server-Sent Events).
  */
-export const createServiceProxy = ({ target, mountPath, internalKey, logger }) =>
+export const createServiceProxy = ({ target, mountPath, targetPath = '', internalKey, logger }) =>
   createProxyMiddleware({
     target,
     changeOrigin: true,
-    pathRewrite: { [`^${mountPath}`]: '' },
+    pathRewrite: { [`^${mountPath}`]: targetPath },
     proxyTimeout: 5 * 60 * 1000,
     on: {
       proxyReq: (proxyReq, req) => {
