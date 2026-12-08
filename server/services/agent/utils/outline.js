@@ -7,8 +7,10 @@ export const createOutline = async (state, guidance) => {
   const history = (state.messages || []).slice(-6).map((m) => `${m.role}: ${m.content}`).join("\n");
   const { content } = await llm.invoke([
     new SystemMessage(`${guidance}
+# Output Contract
+
 Return only JSON: {"title":"","sections":[{"heading":"","paragraphs":[""],"bullets":[""]}]}
-Plain text only, no Markdown. Never invent facts. Use the user's language.`),
+Use plain text only inside strings, with no Markdown or code fences.`),
     new HumanMessage(`Conversation so far:\n${history}\n\nRequest: ${state.prompt}`),
   ]);
   const outline = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1));
