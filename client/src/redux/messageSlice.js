@@ -18,8 +18,8 @@ const messageSlice = createSlice({
       state.localRevision += 1;
     },
     setArtifacts: (state, action) => {
-      state.artifacts = (action.payload || []).filter(
-        (artifact) => artifact.files?.length || (artifact.format === 'pdf' && artifact.url)
+      state.artifacts = (action.payload || []).filter((artifact) =>
+        artifact.files?.length || (['pdf', 'pptx'].includes(artifact.format) && artifact.url)
       );
       if (!state.artifacts.some((artifact) => artifact.id === state.activeArtifactId)) {
         state.activeArtifactId = state.artifacts.at(-1)?.id ?? null;

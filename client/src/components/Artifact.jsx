@@ -226,6 +226,19 @@ function PdfPreview({ url, title }) {
   );
 }
 
+function PptPreview({ url, title }) {
+  const viewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
+
+  return (
+    <iframe
+      title={`${title || "Presentation"} preview`}
+      src={viewerUrl}
+      className="min-h-0 flex-1 border-0 bg-white"
+      allowFullScreen
+    />
+  );
+}
+
 function Artifact() {
   const { artifacts, activeArtifactId, activeArtifactFileName, artifactOpenRequest } = useSelector(
     (state) => state.message
@@ -245,7 +258,9 @@ function Artifact() {
   const previewDoc = useMemo(() => buildPreviewDocument(files), [files]);
   const hasPreview = Boolean(previewDoc);
   const isPdfArtifact = artifact?.format === "pdf" && Boolean(artifact.url);
-  const hasArtifactContent = files.length > 0 || isPdfArtifact;
+  const isPptArtifact = artifact?.format === "pptx" && Boolean(artifact.url);
+  const isDocumentArtifact = isPdfArtifact || isPptArtifact;
+  const hasArtifactContent = files.length > 0 || isDocumentArtifact;
   const firstFileName = files[0]?.name || "";
 
   const [collapsed, setCollapsed] = useState(!hasArtifactContent);
@@ -370,18 +385,18 @@ function Artifact() {
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[13px] font-medium text-slate-100">{artifact?.title || "Artifacts"}</h2>
               <p className="text-[11px] text-slate-500">
-                {isPdfArtifact ? "PDF document" : files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Project files"}
+                {isPdfArtifact ? "PDF document" : isPptArtifact ? "PowerPoint presentation" : files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Project files"}
               </p>
             </div>
 
             {hasPreview && <ViewToggle view={view} onChange={setView} />}
 
-            {isPdfArtifact ? (
+            {isDocumentArtifact ? (
               <a
-                href={getAttachmentUrl(artifact.url, artifact.title, "pdf")}
+                href={getAttachmentUrl(artifact.url, artifact.title, isPdfArtifact ? "pdf" : "pptx")}
                 download
-                aria-label={`Download ${artifact.title || "PDF"}`}
-                title={`Download ${artifact.title || "PDF"}`}
+                aria-label={`Download ${artifact.title || "document"}`}
+                title={`Download ${artifact.title || "document"}`}
                 className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/5 hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
                 <Download size={15} />
@@ -403,6 +418,8 @@ function Artifact() {
           <EmptyState />
         ) : isPdfArtifact ? (
           <PdfPreview url={artifact.url} title={artifact.title} />
+        ) : isPptArtifact ? (
+          <PptPreview url={artifact.url} title={artifact.title} />
         ) : showPreview ? (
           <PreviewPane doc={previewDoc} />
         ) : (
