@@ -13,13 +13,23 @@ export const chatBodySchema = z
     agent: z.enum(AGENT_CHOICES).default('auto'),
     regenerate: z.boolean().default(false),
     attachments: z
-      .array(z.object({ name: z.string().trim().min(1).max(200), content: z.string().max(MAX_ATTACHMENT_CHARS) }))
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(200),
+          content: z.string().max(MAX_ATTACHMENT_CHARS),
+        }),
+      )
       .max(5)
       .default([]),
   })
-  .refine((body) => body.regenerate || body.prompt?.trim(), { message: 'A prompt is required', path: ['prompt'] })
+  .refine((body) => body.regenerate || body.prompt?.trim(), {
+    message: 'A prompt is required',
+    path: ['prompt'],
+  })
   .refine(
-    (body) => body.attachments.reduce((sum, file) => sum + file.content.length, 0) <= MAX_TOTAL_ATTACHMENT_CHARS,
+    (body) =>
+      body.attachments.reduce((sum, file) => sum + file.content.length, 0) <=
+      MAX_TOTAL_ATTACHMENT_CHARS,
     { message: 'Attachments are too large in total', path: ['attachments'] },
   );
 

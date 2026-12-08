@@ -1,8 +1,8 @@
-import axios from "axios";
-import { AppError } from "../../../shared/errors.js";
-import { getRuntime } from "./runtime.js";
-import { uploadBuffer } from "../config/cloudinary.js";
-import { getModel } from "../config/llmModels.js"
+import axios from 'axios';
+import { AppError } from '../../../shared/errors.js';
+import { getRuntime } from './runtime.js';
+import { uploadBuffer } from '../config/cloudinary.js';
+import { getModel } from '../config/llmModels.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -54,26 +54,34 @@ const MAX_PROMPT_CHARS = 900;
 
 export const imageAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  emit("status", { message: "Generating your image…" });
+  emit('status', { message: 'Generating your image…' });
 
-  const model = await getModel("image");
-  const res = await model.invoke(`${SYSTEM_PROMPT}\n\n# User request\n\n${state.rawPrompt}`, { signal });
+  const model = await getModel('image');
+  const res = await model.invoke(`${SYSTEM_PROMPT}\n\n# User request\n\n${state.rawPrompt}`, {
+    signal,
+  });
   const imagePrompt = String(res.content).trim().slice(0, MAX_PROMPT_CHARS);
 
   let imageBuffer;
   try {
-    const { data } = await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}`, {
-      responseType: "arraybuffer",
-      timeout: 90_000,
-      signal,
-    });
+    const { data } = await axios.get(
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}`,
+      {
+        responseType: 'arraybuffer',
+        timeout: 90_000,
+        signal,
+      },
+    );
     imageBuffer = Buffer.from(data);
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new AppError(502, "The image service is busy right now. Please try again in a moment.", { code: "IMAGE_SERVICE_FAILED", cause: error });
+    throw new AppError(502, 'The image service is busy right now. Please try again in a moment.', {
+      code: 'IMAGE_SERVICE_FAILED',
+      cause: error,
+    });
   }
 
-  emit("status", { message: "Uploading…" });
-  const uploadedImage = await uploadBuffer(imageBuffer, { resourceType: "image" });
-  return { aiResponse: "Here is your image.", images: [uploadedImage], artifacts: [] };
+  emit('status', { message: 'Uploading…' });
+  const uploadedImage = await uploadBuffer(imageBuffer, { resourceType: 'image' });
+  return { aiResponse: 'Here is your image.', images: [uploadedImage], artifacts: [] };
 };

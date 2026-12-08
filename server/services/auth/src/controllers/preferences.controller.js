@@ -13,11 +13,14 @@ export const createPreferencesController = ({ User }) => ({
     const updates = Object.fromEntries(
       Object.entries(req.valid.body).map(([key, value]) => [`preferences.${key}`, value]),
     );
-    const user = await User.findByIdAndUpdate(req.userId, { $set: updates }, { returnDocument: 'after', runValidators: true })
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: updates },
+      { returnDocument: 'after', runValidators: true },
+    )
       .select('preferences')
       .lean();
     if (!user) throw notFound('User not found');
     return res.json({ ...DEFAULTS, ...user.preferences });
   },
 });
-

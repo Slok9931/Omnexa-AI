@@ -20,7 +20,9 @@ export const healthRouter = (service, checks = {}) => {
     );
     const dependencies = Object.fromEntries(results);
     const ready = results.every(([, status]) => status === 'up');
-    res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'degraded', service, dependencies });
+    res
+      .status(ready ? 200 : 503)
+      .json({ status: ready ? 'ready' : 'degraded', service, dependencies });
   });
   return router;
 };

@@ -14,7 +14,12 @@ const CONVO = 'a'.repeat(24);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Scripted model: `invoke` answers via `reply(text)`, `stream` yields words. */
-const createFakeModel = ({ reply = () => 'chat', words = ['Hello', ' ', 'world'], delay = 0, fail = false } = {}) => {
+const createFakeModel = ({
+  reply = () => 'chat',
+  words = ['Hello', ' ', 'world'],
+  delay = 0,
+  fail = false,
+} = {}) => {
   const calls = [];
   return {
     calls,
@@ -41,14 +46,22 @@ const createFakeClients = ({ stored = [], owner = true, instructions = '' } = {}
   const renamed = [];
   let seq = 100;
   return {
-    saved, deleted, renamed,
+    saved,
+    deleted,
+    renamed,
     chatClient: {
       getMessages: async () => {
         if (!owner) throw new AppError(404, 'Conversation not found');
         return stored;
       },
       saveMessage: async (_user, message) => {
-        const row = { _id: String(++seq).padStart(24, '0'), images: [], artifacts: [], sources: [], ...message };
+        const row = {
+          _id: String(++seq).padStart(24, '0'),
+          images: [],
+          artifacts: [],
+          sources: [],
+          ...message,
+        };
         saved.push(row);
         return row;
       },
@@ -75,12 +88,17 @@ const parseSSE = (text) =>
     });
 
 const stream = (app, body) =>
-  request(app).post('/chat/stream').set('x-user-id', 'u1').send({ conversationId: CONVO, ...body }).buffer(true).parse((res, cb) => {
-    let data = '';
-    res.setEncoding('utf8');
-    res.on('data', (chunk) => (data += chunk));
-    res.on('end', () => cb(null, data));
-  });
+  request(app)
+    .post('/chat/stream')
+    .set('x-user-id', 'u1')
+    .send({ conversationId: CONVO, ...body })
+    .buffer(true)
+    .parse((res, cb) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () => cb(null, data));
+    });
 
 beforeEach(() => {
   clearModelOverrides();
@@ -99,13 +117,28 @@ test('streams meta, tokens, done and a generated title for a first message', asy
 
   assert.match(res.headers['content-type'], /text\/event-stream/);
   const events = parseSSE(res.body);
-  assert.deepEqual(events.map((e) => e.event), ['meta', 'token', 'token', 'token', 'done', 'title']);
+  assert.deepEqual(
+    events.map((e) => e.event),
+    ['meta', 'token', 'token', 'token', 'done', 'title'],
+  );
   assert.equal(events[0].data.agent, 'chat');
-  assert.equal(events.filter((e) => e.event === 'token').map((e) => e.data.text).join(''), 'Hello there');
+  assert.equal(
+    events
+      .filter((e) => e.event === 'token')
+      .map((e) => e.data.text)
+      .join(''),
+    'Hello there',
+  );
   assert.equal(events.at(-2).data.message.content, 'Hello there');
   assert.equal(events.at(-1).data.title, 'Greeting');
 
-  assert.deepEqual(clients.saved.map((m) => [m.role, m.content]), [['user', 'hi'], ['assistant', 'Hello there']]);
+  assert.deepEqual(
+    clients.saved.map((m) => [m.role, m.content]),
+    [
+      ['user', 'hi'],
+      ['assistant', 'Hello there'],
+    ],
+  );
   assert.deepEqual(clients.renamed, ['Greeting']);
 });
 
@@ -116,20 +149,41 @@ test('system prompt carries custom instructions, and history excludes the curren
     { _id: '1', role: 'user', content: 'earlier question' },
     { _id: '2', role: 'assistant', content: 'earlier answer' },
   ];
-  await stream(build(createFakeClients({ stored, instructions: 'Always answer in French' })), { prompt: 'now', agent: 'chat' });
+  await stream(build(createFakeClients({ stored, instructions: 'Always answer in French' })), {
+    prompt: 'now',
+    agent: 'chat',
+  });
 
   const messages = model.calls.find(Array.isArray);
   const texts = messages.map((m) => m.content);
   assert.match(texts[0], /Always answer in French/);
-  assert.deepEqual(texts.slice(1), ['earlier question', 'earlier answer', 'now'], 'prompt appears exactly once (duplicate-prompt regression)');
+  assert.deepEqual(
+    texts.slice(1),
+    ['earlier question', 'earlier answer', 'now'],
+    'prompt appears exactly once (duplicate-prompt regression)',
+  );
 });
 
 test('auto routing: rules decide obvious requests, invalid LLM output falls back to chat', async () => {
   overrideModel('*', createFakeModel({ reply: () => 'I would say: banana', words: ['ok'] }));
-  const diagram = parseSSE((await stream(build(createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] })), { prompt: 'sequence diagram of OAuth login', agent: 'auto' })).body);
+  const diagram = parseSSE(
+    (
+      await stream(
+        build(createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] })),
+        { prompt: 'sequence diagram of OAuth login', agent: 'auto' },
+      )
+    ).body,
+  );
   assert.equal(diagram[0].data.agent, 'diagram');
 
-  const fallback = parseSSE((await stream(build(createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] })), { prompt: 'tell me a story', agent: 'auto' })).body);
+  const fallback = parseSSE(
+    (
+      await stream(
+        build(createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] })),
+        { prompt: 'tell me a story', agent: 'auto' },
+      )
+    ).body,
+  );
   assert.equal(fallback[0].data.agent, 'chat');
 });
 
@@ -143,7 +197,9 @@ test('search agent emits sources, then chat answers from them', async () => {
   const model = createFakeModel({ words: ['Alpha [1]'] });
   overrideModel('*', model);
   const clients = createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] });
-  const events = parseSSE((await stream(build(clients), { prompt: 'latest on alpha', agent: 'search' })).body);
+  const events = parseSSE(
+    (await stream(build(clients), { prompt: 'latest on alpha', agent: 'search' })).body,
+  );
 
   assert.deepEqual(events.map((e) => e.event).slice(0, 4), ['meta', 'status', 'sources', 'token']);
   assert.equal(events[2].data.sources[0].url, 'https://a.dev');
@@ -168,16 +224,26 @@ test('regenerate deletes the old reply and answers the last user message without
   const events = parseSSE((await stream(build(clients), { regenerate: true, agent: 'chat' })).body);
 
   assert.deepEqual(clients.deleted, ['a1']);
-  assert.deepEqual(clients.saved.map((m) => [m.role, m.content]), [['assistant', 'Fresh']]);
+  assert.deepEqual(
+    clients.saved.map((m) => [m.role, m.content]),
+    [['assistant', 'Fresh']],
+  );
   assert.equal(events.find((e) => e.event === 'done').data.message.content, 'Fresh');
-  assert.equal(events.some((e) => e.event === 'title'), false);
+  assert.equal(
+    events.some((e) => e.event === 'title'),
+    false,
+  );
 });
 
 test('attachments reach the model but the stored user message keeps the typed prompt', async () => {
   const model = createFakeModel();
   overrideModel('*', model);
   const clients = createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] });
-  await stream(build(clients), { prompt: 'summarise', agent: 'chat', attachments: [{ name: 'notes.txt', content: 'SECRET-NOTES' }] });
+  await stream(build(clients), {
+    prompt: 'summarise',
+    agent: 'chat',
+    attachments: [{ name: 'notes.txt', content: 'SECRET-NOTES' }],
+  });
 
   const human = model.calls.find(Array.isArray).at(-1).content;
   assert.match(human, /summarise/);
@@ -185,13 +251,17 @@ test('attachments reach the model but the stored user message keeps the typed pr
   assert.match(human, /SECRET-NOTES/);
   const userMessage = clients.saved.find((m) => m.role === 'user');
   assert.equal(userMessage.content, 'summarise');
-  assert.deepEqual(userMessage.attachments, [{ name: 'notes.txt', size: 12, content: 'SECRET-NOTES' }]);
+  assert.deepEqual(userMessage.attachments, [
+    { name: 'notes.txt', size: 12, content: 'SECRET-NOTES' },
+  ]);
 });
 
 test('a conversation the user does not own fails with a JSON 404 before any stream starts', async () => {
   overrideModel('*', createFakeModel());
   const res = await request(build(createFakeClients({ owner: false })))
-    .post('/chat/stream').set('x-user-id', 'mallory').send({ conversationId: CONVO, prompt: 'hi' });
+    .post('/chat/stream')
+    .set('x-user-id', 'mallory')
+    .send({ conversationId: CONVO, prompt: 'hi' });
   assert.equal(res.status, 404);
   assert.match(res.headers['content-type'], /json/);
 });
@@ -202,8 +272,20 @@ test('request validation', async () => {
   assert.equal((await post({ conversationId: CONVO })).status, 400);
   assert.equal((await post({ conversationId: 'bad', prompt: 'x' })).status, 400);
   assert.equal((await post({ conversationId: CONVO, prompt: 'x', agent: 'root' })).status, 400);
-  assert.equal((await post({ conversationId: CONVO, prompt: 'x', attachments: Array(6).fill({ name: 'a', content: 'b' }) })).status, 400);
-  assert.equal((await request(app).post('/chat/stream').send({ conversationId: CONVO, prompt: 'x' })).status, 401);
+  assert.equal(
+    (
+      await post({
+        conversationId: CONVO,
+        prompt: 'x',
+        attachments: Array(6).fill({ name: 'a', content: 'b' }),
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await request(app).post('/chat/stream').send({ conversationId: CONVO, prompt: 'x' })).status,
+    401,
+  );
 });
 
 test('model failures surface as a clean SSE error event', async () => {
@@ -219,7 +301,10 @@ test('model failures surface as a clean SSE error event', async () => {
 test('JSON endpoint keeps the original response contract', async () => {
   overrideModel('*', createFakeModel({ words: ['Plain answer'] }));
   const clients = createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] });
-  const res = await request(build(clients)).post('/chat').set('x-user-id', 'u1').send({ conversationId: CONVO, prompt: 'hi', agent: 'chat' });
+  const res = await request(build(clients))
+    .post('/chat')
+    .set('x-user-id', 'u1')
+    .send({ conversationId: CONVO, prompt: 'hi', agent: 'chat' });
   assert.equal(res.status, 200);
   assert.equal(res.body.answer, 'Plain answer');
   assert.deepEqual(res.body.images, []);
@@ -227,7 +312,10 @@ test('JSON endpoint keeps the original response contract', async () => {
 });
 
 test('client disconnect aborts generation and keeps the partial answer', async () => {
-  overrideModel('*', createFakeModel({ words: ['one ', 'two ', 'three ', 'four ', 'five ', 'six '], delay: 60 }));
+  overrideModel(
+    '*',
+    createFakeModel({ words: ['one ', 'two ', 'three ', 'four ', 'five ', 'six '], delay: 60 }),
+  );
   const clients = createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] });
   const server = http.createServer(build(clients));
   await new Promise((resolve) => server.listen(0, resolve));
@@ -247,7 +335,10 @@ test('client disconnect aborts generation and keeps the partial answer', async (
 
     const reply = clients.saved.find((m) => m.role === 'assistant');
     assert.ok(reply, 'partial answer was saved');
-    assert.ok(reply.content.length > 0 && reply.content !== 'one two three four five six ', `got "${reply.content}"`);
+    assert.ok(
+      reply.content.length > 0 && reply.content !== 'one two three four five six ',
+      `got "${reply.content}"`,
+    );
   } finally {
     server.closeAllConnections?.();
     server.close();

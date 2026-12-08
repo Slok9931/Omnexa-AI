@@ -12,7 +12,10 @@ test('extractJson handles fences, chatter and arrays of parts', () => {
 });
 
 test('extractJson throws friendly 502s', () => {
-  assert.throws(() => extractJson('', 'deck'), (e) => e.status === 502 && /no deck/.test(e.message));
+  assert.throws(
+    () => extractJson('', 'deck'),
+    (e) => e.status === 502 && /no deck/.test(e.message),
+  );
   assert.throws(() => extractJson('no json here', 'deck'), /valid deck/);
   assert.throws(() => extractJson('{"a": "unterminated}', 'deck'), /malformed deck/);
 });
@@ -37,16 +40,27 @@ test('composePrompt inlines attachments as data', () => {
 });
 
 test('selectHistory keeps the newest messages within budget', () => {
-  const messages = Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}`.padEnd(100, '.') }));
+  const messages = Array.from({ length: 6 }, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user',
+    content: `m${i}`.padEnd(100, '.'),
+  }));
   const picked = selectHistory(messages, { budget: 250 });
-  assert.deepEqual(picked.map((m) => m.content.slice(0, 2)), ['m4', 'm5']);
+  assert.deepEqual(
+    picked.map((m) => m.content.slice(0, 2)),
+    ['m4', 'm5'],
+  );
   assert.equal(selectHistory(messages, { maxMessages: 3 }).length, 3);
   // A single oversized message is still returned (truncated) rather than dropping all context.
-  assert.equal(selectHistory([{ role: 'user', content: 'x'.repeat(50_000) }], { budget: 10 }).length, 1);
+  assert.equal(
+    selectHistory([{ role: 'user', content: 'x'.repeat(50_000) }], { budget: 10 }).length,
+    1,
+  );
 });
 
 test('selectHistory re-inlines earlier attachments', () => {
-  const [m] = selectHistory([{ role: 'user', content: 'see file', attachments: [{ name: 'n.txt', content: 'DATA' }] }]);
+  const [m] = selectHistory([
+    { role: 'user', content: 'see file', attachments: [{ name: 'n.txt', content: 'DATA' }] },
+  ]);
   assert.match(m.content, /DATA/);
 });
 
@@ -76,9 +90,19 @@ test('parseAgentName only accepts known agents', () => {
 test('createSSE writes well-formed frames and stops after close', () => {
   const written = [];
   const res = {
-    writableEnded: false, destroyed: false,
-    status() { return this; }, set() { return this; }, flushHeaders() {},
-    write: (c) => written.push(c), end() { this.writableEnded = true; },
+    writableEnded: false,
+    destroyed: false,
+    status() {
+      return this;
+    },
+    set() {
+      return this;
+    },
+    flushHeaders() {},
+    write: (c) => written.push(c),
+    end() {
+      this.writableEnded = true;
+    },
   };
   const sse = createSSE(res);
   sse.start();

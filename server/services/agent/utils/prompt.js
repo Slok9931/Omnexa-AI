@@ -23,13 +23,18 @@ const MAX_MESSAGE_CHARS = 8_000;
  * Attachments of earlier user turns are kept so follow-up questions about a
  * file still work, but they are truncated hard.
  */
-export const selectHistory = (messages = [], { maxMessages = MAX_HISTORY_MESSAGES, budget = HISTORY_CHAR_BUDGET } = {}) => {
+export const selectHistory = (
+  messages = [],
+  { maxMessages = MAX_HISTORY_MESSAGES, budget = HISTORY_CHAR_BUDGET } = {},
+) => {
   const selected = [];
   let used = 0;
   for (const message of [...messages].reverse().slice(0, maxMessages)) {
     const body = composePrompt(
       truncate(message.content ?? '', MAX_MESSAGE_CHARS),
-      (message.attachments ?? []).filter((file) => file.content).map((file) => ({ ...file, content: truncate(file.content, 12_000) })),
+      (message.attachments ?? [])
+        .filter((file) => file.content)
+        .map((file) => ({ ...file, content: truncate(file.content, 12_000) })),
     );
     if (used + body.length > budget && selected.length > 0) break;
     used += body.length;
@@ -41,7 +46,9 @@ export const selectHistory = (messages = [], { maxMessages = MAX_HISTORY_MESSAGE
 export const toLangChainMessages = (history) =>
   history
     .filter((message) => message.role === 'user' || message.role === 'assistant')
-    .map((message) => (message.role === 'user' ? new HumanMessage(message.content) : new AIMessage(message.content)));
+    .map((message) =>
+      message.role === 'user' ? new HumanMessage(message.content) : new AIMessage(message.content),
+    );
 
 /** Plain-text transcript for the JSON-generating agents (pdf, ppt). */
 export const historyAsText = (messages = [], limit = 10) =>

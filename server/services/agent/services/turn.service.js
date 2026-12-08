@@ -42,7 +42,11 @@ export const createTurnService = ({ graph, chatClient, authClient, logger }) => 
         conversationId,
         role: 'user',
         content: prompt,
-        attachments: turnAttachments.map(({ name, content }) => ({ name, size: content.length, content })),
+        attachments: turnAttachments.map(({ name, content }) => ({
+          name,
+          size: content.length,
+          content,
+        })),
       });
     }
 
@@ -107,7 +111,9 @@ export const createTurnService = ({ graph, chatClient, authClient, logger }) => 
           `Reply with the title only: no quotes, no trailing punctuation, same language as the message.\n\n` +
           `Message: ${truncate(prompt, 600)}`,
       );
-      const generated = contentToText(response.content).split('\n')[0].replace(/^["'“”\s]+|["'“”.\s]+$/g, '');
+      const generated = contentToText(response.content)
+        .split('\n')[0]
+        .replace(/^["'“”\s]+|["'“”.\s]+$/g, '');
       if (generated && generated.length <= 80) title = generated;
     } catch (error) {
       logger?.warn({ err: error }, 'title generation failed, using fallback');

@@ -1,2 +1,4 @@
 node_modules
 package-lock.json
+services/agent/utils/generatePDF.js
+services/agent/utils/generatePPT.js

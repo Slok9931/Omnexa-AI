@@ -39,5 +39,6 @@ export const getModel = async (role) => {
 };
 
 /** Test seam: replace the model for a role (or every role with "*"). Pass null to clear. */
-export const overrideModel = (role, model) => (model ? overrides.set(role, model) : overrides.delete(role));
+export const overrideModel = (role, model) =>
+  model ? overrides.set(role, model) : overrides.delete(role);
 export const clearModelOverrides = () => overrides.clear();

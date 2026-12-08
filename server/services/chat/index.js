@@ -19,6 +19,8 @@ const app = createApp({
   models: { Conversation, Message },
   ready: { mongo: async () => mongoose.connection.db.admin().ping() },
 });
-const server = app.listen(config.PORT, () => logger.info(`Chat service is running on port ${config.PORT}`));
+const server = app.listen(config.PORT, () =>
+  logger.info(`Chat service is running on port ${config.PORT}`),
+);
 
 registerGracefulShutdown(server, logger, [() => mongoose.disconnect()]);

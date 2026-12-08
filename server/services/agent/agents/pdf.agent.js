@@ -1,10 +1,10 @@
-import { uploadBuffer } from "../config/cloudinary.js";
-import { getModel } from "../config/llmModels.js";
-import generatePDF from "../utils/generatePDF.js";
-import { customInstructionsBlock, historyAsText } from "../utils/prompt.js";
-import { extractJson } from "../utils/text.js";
-import { AppError } from "../../../shared/errors.js";
-import { getRuntime } from "./runtime.js";
+import { uploadBuffer } from '../config/cloudinary.js';
+import { getModel } from '../config/llmModels.js';
+import generatePDF from '../utils/generatePDF.js';
+import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
+import { extractJson } from '../utils/text.js';
+import { AppError } from '../../../shared/errors.js';
+import { getRuntime } from './runtime.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -75,9 +75,10 @@ Use plain text that Western European languages can display. Avoid emoji, decorat
 
 export const pdfAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  emit("status", { message: "Writing your document…" });
-  const model = await getModel("pdf");
-  const res = await model.invoke(`${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
+  emit('status', { message: 'Writing your document…' });
+  const model = await getModel('pdf');
+  const res = await model.invoke(
+    `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
 
 # Output format
 
@@ -92,22 +93,26 @@ ${historyAsText(state.messages)}
 
 # User request
 
-${state.prompt}`, { signal });
+${state.prompt}`,
+    { signal },
+  );
 
-  const data = extractJson(res.content, "document");
-  if (data.error) throw new AppError(422, String(data.error), { code: "UNSUPPORTED_REQUEST" });
-  if (!Array.isArray(data.sections) && typeof data.content !== "string") {
-    throw new AppError(502, "The document must include sections or content. Please try again.", { code: "INVALID_MODEL_OUTPUT" });
+  const data = extractJson(res.content, 'document');
+  if (data.error) throw new AppError(422, String(data.error), { code: 'UNSUPPORTED_REQUEST' });
+  if (!Array.isArray(data.sections) && typeof data.content !== 'string') {
+    throw new AppError(502, 'The document must include sections or content. Please try again.', {
+      code: 'INVALID_MODEL_OUTPUT',
+    });
   }
 
-  emit("status", { message: "Typesetting the PDF…" });
+  emit('status', { message: 'Typesetting the PDF…' });
   const pdfBuffer = await generatePDF(data);
-  const url = await uploadBuffer(pdfBuffer, { resourceType: "raw", extension: "pdf" });
-  const title = String(data.title || "Generated document");
+  const url = await uploadBuffer(pdfBuffer, { resourceType: 'raw', extension: 'pdf' });
+  const title = String(data.title || 'Generated document');
 
   return {
     aiResponse: `Your PDF "${title}" is ready.`,
     images: [],
-    artifacts: [{ id: Date.now(), type: "PDF", title, format: "pdf", url }],
+    artifacts: [{ id: Date.now(), type: 'PDF', title, format: 'pdf', url }],
   };
 };

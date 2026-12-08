@@ -1,10 +1,10 @@
-import { uploadBuffer } from "../config/cloudinary.js";
-import { getModel } from "../config/llmModels.js";
-import { generatePPT } from "../utils/generatePPT.js";
-import { customInstructionsBlock, historyAsText } from "../utils/prompt.js";
-import { extractJson } from "../utils/text.js";
-import { AppError } from "../../../shared/errors.js";
-import { getRuntime } from "./runtime.js";
+import { uploadBuffer } from '../config/cloudinary.js';
+import { getModel } from '../config/llmModels.js';
+import { generatePPT } from '../utils/generatePPT.js';
+import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
+import { extractJson } from '../utils/text.js';
+import { AppError } from '../../../shared/errors.js';
+import { getRuntime } from './runtime.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -58,9 +58,10 @@ The generator adds the cover slide, the closing "Thank You" slide, slide numbers
 
 export const pptAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  emit("status", { message: "Designing your slides…" });
-  const model = await getModel("ppt");
-  const response = await model.invoke(`${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
+  emit('status', { message: 'Designing your slides…' });
+  const model = await getModel('ppt');
+  const response = await model.invoke(
+    `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
 
 # Output format
 
@@ -75,24 +76,35 @@ ${historyAsText(state.messages)}
 
 # User request
 
-${state.prompt}`, { signal });
+${state.prompt}`,
+    { signal },
+  );
 
-  const data = extractJson(response.content, "presentation");
-  if (data.error) throw new AppError(422, String(data.error), { code: "UNSUPPORTED_REQUEST" });
-  if (typeof data.title !== "string" || !data.title.trim() || !Array.isArray(data.slides) || !data.slides.length) {
-    throw new AppError(502, "The presentation outline must include a title and at least one slide. Please try again.", { code: "INVALID_MODEL_OUTPUT" });
+  const data = extractJson(response.content, 'presentation');
+  if (data.error) throw new AppError(422, String(data.error), { code: 'UNSUPPORTED_REQUEST' });
+  if (
+    typeof data.title !== 'string' ||
+    !data.title.trim() ||
+    !Array.isArray(data.slides) ||
+    !data.slides.length
+  ) {
+    throw new AppError(
+      502,
+      'The presentation outline must include a title and at least one slide. Please try again.',
+      { code: 'INVALID_MODEL_OUTPUT' },
+    );
   }
 
-  emit("status", { message: "Building the file…" });
+  emit('status', { message: 'Building the file…' });
   const presentation = await generatePPT(data);
-  const output = await presentation.write({ outputType: "nodebuffer" });
+  const output = await presentation.write({ outputType: 'nodebuffer' });
   const pptBuffer = Buffer.isBuffer(output) ? output : Buffer.from(output);
-  const url = await uploadBuffer(pptBuffer, { resourceType: "raw", extension: "pptx" });
+  const url = await uploadBuffer(pptBuffer, { resourceType: 'raw', extension: 'pptx' });
   const title = data.title.trim();
 
   return {
     aiResponse: `Your presentation "${title}" is ready.`,
     images: [],
-    artifacts: [{ id: Date.now(), type: "Presentation", title, format: "pptx", url }],
+    artifacts: [{ id: Date.now(), type: 'Presentation', title, format: 'pptx', url }],
   };
 };

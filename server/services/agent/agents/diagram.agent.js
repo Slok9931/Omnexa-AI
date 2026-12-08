@@ -1,8 +1,8 @@
-import { getModel } from "../config/llmModels.js";
-import { customInstructionsBlock, selectHistory, toLangChainMessages } from "../utils/prompt.js";
-import { SystemMessage, HumanMessage } from "@langchain/core/messages";
-import { getRuntime } from "./runtime.js";
-import { streamAnswer } from "./streaming.js";
+import { getModel } from '../config/llmModels.js';
+import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
+import { SystemMessage, HumanMessage } from '@langchain/core/messages';
+import { getRuntime } from './runtime.js';
+import { streamAnswer } from './streaming.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -29,8 +29,8 @@ You are Omnexa AI's diagram agent. You turn the user's request into one clear Me
 
 export const diagramAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  emit("status", { message: "Drawing your diagram…" });
-  const llm = await getModel("diagram");
+  emit('status', { message: 'Drawing your diagram…' });
+  const llm = await getModel('diagram');
   const messages = [
     new SystemMessage(`${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}`),
     ...toLangChainMessages(selectHistory(state.messages, { maxMessages: 8 })),

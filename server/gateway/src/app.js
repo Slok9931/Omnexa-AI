@@ -17,7 +17,13 @@ export const createApp = ({ config, redis, logger }) => {
   const app = express();
   const protect = createAuthMiddleware({ redis });
   const proxyTo = (target, mountPath, targetPath = '') =>
-    createServiceProxy({ target, mountPath, targetPath, internalKey: config.INTERNAL_API_KEY, logger });
+    createServiceProxy({
+      target,
+      mountPath,
+      targetPath,
+      internalKey: config.INTERNAL_API_KEY,
+      logger,
+    });
 
   const limit = (prefix, max, windowSeconds, keyFn) =>
     createRateLimiter({ redis, prefix, max, windowSeconds, keyFn, logger });
@@ -36,15 +42,18 @@ export const createApp = ({ config, redis, logger }) => {
   app.use(requestLogger(logger));
   app.use(cookieParser());
 
-  app.use(
-    healthRouter('gateway', { redis: () => redis.ping() }),
-  );
+  app.use(healthRouter('gateway', { redis: () => redis.ping() }));
   app.get('/', (_req, res) => res.json({ message: 'Hello from the Gateway!' }));
 
   // Public: sign-in / sign-out, throttled per IP against brute force.
   app.use(
     '/auth',
-    limit('auth', config.AUTH_RATE_LIMIT_MAX, config.AUTH_RATE_LIMIT_WINDOW_SECONDS, (req) => req.ip),
+    limit(
+      'auth',
+      config.AUTH_RATE_LIMIT_MAX,
+      config.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+      (req) => req.ip,
+    ),
     proxyTo(config.AUTH_SERVICE_URL, '/auth'),
   );
 
@@ -53,12 +62,21 @@ export const createApp = ({ config, redis, logger }) => {
     const { userId, ...profile } = req.user;
     res.json({ _id: userId, ...profile });
   });
-  app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences', '/preferences'));
+  app.use(
+    '/preferences',
+    protect,
+    proxyTo(config.AUTH_SERVICE_URL, '/preferences', '/preferences'),
+  );
   app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL, '/chat'));
   app.use(
     '/agent',
     protect,
-    limit('agent', config.AGENT_RATE_LIMIT_MAX, config.AGENT_RATE_LIMIT_WINDOW_SECONDS, (req) => req.user.userId),
+    limit(
+      'agent',
+      config.AGENT_RATE_LIMIT_MAX,
+      config.AGENT_RATE_LIMIT_WINDOW_SECONDS,
+      (req) => req.user.userId,
+    ),
     proxyTo(config.AGENT_SERVICE_URL, '/agent'),
   );
 

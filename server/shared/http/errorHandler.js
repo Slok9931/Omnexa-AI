@@ -4,7 +4,12 @@ import { AppError } from '../errors.js';
 /** Maps any thrown value to `{ status, code, message, details }`. */
 export const normalizeError = (error, { exposeInternals = false } = {}) => {
   if (error instanceof AppError) {
-    return { status: error.status, code: error.code, message: error.message, details: error.details };
+    return {
+      status: error.status,
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    };
   }
   if (error instanceof ZodError) {
     return {
@@ -33,7 +38,9 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
 };
 
 export const notFoundHandler = (req, _res, next) =>
-  next(new AppError(404, `Route not found: ${req.method} ${req.path}`, { code: 'ROUTE_NOT_FOUND' }));
+  next(
+    new AppError(404, `Route not found: ${req.method} ${req.path}`, { code: 'ROUTE_NOT_FOUND' }),
+  );
 
 /** Terminal Express error middleware. Never leaks stack traces. */
 export const errorHandler =
@@ -45,5 +52,7 @@ export const errorHandler =
 
     // A streaming response already started; all we can do is end it.
     if (res.headersSent) return res.end();
-    return res.status(status).json({ message, code, requestId: req.id, ...(details && { details }) });
+    return res
+      .status(status)
+      .json({ message, code, requestId: req.id, ...(details && { details }) });
   };

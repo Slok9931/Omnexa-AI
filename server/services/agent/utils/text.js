@@ -16,12 +16,16 @@ export const contentToText = (content) =>
 export const extractJson = (content, what = 'response') => {
   const text = contentToText(content);
   if (typeof text !== 'string' || !text.trim()) {
-    throw new AppError(502, `The model returned no ${what}. Please try again.`, { code: 'EMPTY_MODEL_OUTPUT' });
+    throw new AppError(502, `The model returned no ${what}. Please try again.`, {
+      code: 'EMPTY_MODEL_OUTPUT',
+    });
   }
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end <= start) {
-    throw new AppError(502, `The model did not return a valid ${what}. Please try again.`, { code: 'INVALID_MODEL_OUTPUT' });
+    throw new AppError(502, `The model did not return a valid ${what}. Please try again.`, {
+      code: 'INVALID_MODEL_OUTPUT',
+    });
   }
   try {
     return JSON.parse(text.slice(start, end + 1));

@@ -21,7 +21,9 @@ export const streamAnswer = async ({ llm, messages, emit, signal }) => {
     throw error;
   }
   if (!text.trim()) {
-    throw new AppError(502, 'The model returned an empty response. Please try again.', { code: 'EMPTY_MODEL_OUTPUT' });
+    throw new AppError(502, 'The model returned an empty response. Please try again.', {
+      code: 'EMPTY_MODEL_OUTPUT',
+    });
   }
   return { text, aborted: false };
 };

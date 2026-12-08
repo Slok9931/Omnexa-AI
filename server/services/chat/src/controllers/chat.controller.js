@@ -35,7 +35,10 @@ export const createChatController = ({ Conversation, Message }) => {
           conversationId: { $in: ids },
           $text: { $search: q },
         });
-        filter.$or = [{ title: { $regex: escapeRegex(q), $options: 'i' } }, { _id: { $in: byContent } }];
+        filter.$or = [
+          { title: { $regex: escapeRegex(q), $options: 'i' } },
+          { _id: { $in: byContent } },
+        ];
       }
 
       const conversations = await Conversation.find(filter)
@@ -51,11 +54,15 @@ export const createChatController = ({ Conversation, Message }) => {
         ...(pinned !== undefined && { pinned }),
       };
       // timestamps:false so renaming/pinning does not reorder by "last activity".
-      const conversation = await Conversation.findOneAndUpdate({ _id: id, userId: req.userId }, updates, {
-        returnDocument: 'after',
-        timestamps: false,
-        runValidators: true,
-      });
+      const conversation = await Conversation.findOneAndUpdate(
+        { _id: id, userId: req.userId },
+        updates,
+        {
+          returnDocument: 'after',
+          timestamps: false,
+          runValidators: true,
+        },
+      );
       if (!conversation) throw notFound('Conversation not found');
       res.json(conversation);
     },
@@ -77,7 +84,11 @@ export const createChatController = ({ Conversation, Message }) => {
     },
 
     getMessages: async (req, res) => {
-      const { conversationId, limit = DEFAULT_MESSAGE_LIMIT, includeAttachmentContent } = req.valid.body;
+      const {
+        conversationId,
+        limit = DEFAULT_MESSAGE_LIMIT,
+        includeAttachmentContent,
+      } = req.valid.body;
       await findOwned(conversationId, req.userId);
       const query = Message.find({ conversationId }).sort({ createdAt: -1 }).limit(limit);
       if (!includeAttachmentContent) query.select('-attachments.content');
@@ -108,7 +119,10 @@ export const createChatController = ({ Conversation, Message }) => {
     exportConversation: async (req, res) => {
       const { id } = req.valid.query;
       const conversation = await findOwned(id, req.userId);
-      const messages = await Message.find({ conversationId: id }).sort({ createdAt: 1 }).select('-attachments.content').lean();
+      const messages = await Message.find({ conversationId: id })
+        .sort({ createdAt: 1 })
+        .select('-attachments.content')
+        .lean();
       res
         .set({
           'Content-Type': 'text/markdown; charset=utf-8',
@@ -118,4 +132,3 @@ export const createChatController = ({ Conversation, Message }) => {
     },
   };
 };
-

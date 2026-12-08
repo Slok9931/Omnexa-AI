@@ -5,7 +5,10 @@ import { cert, getApps, initializeApp } from 'firebase-admin/app';
 const DEFAULT_KEY_PATH = './serviceAccountKey.json';
 
 const loadServiceAccount = () => {
-  const keyPath = resolve(process.cwd(), process.env.FIREBASE_SERVICE_ACCOUNT_PATH || DEFAULT_KEY_PATH);
+  const keyPath = resolve(
+    process.cwd(),
+    process.env.FIREBASE_SERVICE_ACCOUNT_PATH || DEFAULT_KEY_PATH,
+  );
   try {
     return JSON.parse(readFileSync(keyPath, 'utf8'));
   } catch (error) {

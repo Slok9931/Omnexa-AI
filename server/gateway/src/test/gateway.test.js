@@ -25,7 +25,11 @@ let base;
 before(async () => {
   const stub = express();
   stub.all('/echo', (req, res) =>
-    res.json({ userId: req.get('x-user-id') ?? null, internal: req.get('x-internal-key') ?? null, url: req.url }),
+    res.json({
+      userId: req.get('x-user-id') ?? null,
+      internal: req.get('x-internal-key') ?? null,
+      url: req.url,
+    }),
   );
   stub.get('/stream', (_req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
@@ -38,10 +42,16 @@ before(async () => {
   const url = `http://127.0.0.1:${downstream.address().port}`;
 
   const config = {
-    NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', INTERNAL_API_KEY: KEY,
-    AUTH_SERVICE_URL: url, CHAT_SERVICE_URL: url, AGENT_SERVICE_URL: url,
-    AGENT_RATE_LIMIT_MAX: 3, AGENT_RATE_LIMIT_WINDOW_SECONDS: 60,
-    AUTH_RATE_LIMIT_MAX: 100, AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
+    NODE_ENV: 'test',
+    CLIENT_URL: 'http://localhost:5173',
+    INTERNAL_API_KEY: KEY,
+    AUTH_SERVICE_URL: url,
+    CHAT_SERVICE_URL: url,
+    AGENT_SERVICE_URL: url,
+    AGENT_RATE_LIMIT_MAX: 3,
+    AGENT_RATE_LIMIT_WINDOW_SECONDS: 60,
+    AUTH_RATE_LIMIT_MAX: 100,
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
   };
   gatewayServer = createApp({ config, redis, logger: silent }).listen(0);
   await new Promise((resolve) => gatewayServer.once('listening', resolve));
@@ -68,7 +78,9 @@ test('/me maps the session to the client user shape', async () => {
 });
 
 test('proxy sets identity headers and ignores spoofed ones', async () => {
-  const res = await authed(request(base).get('/chat/echo').set('X-User-Id', 'attacker').set('X-Internal-Key', 'forged'));
+  const res = await authed(
+    request(base).get('/chat/echo').set('X-User-Id', 'attacker').set('X-Internal-Key', 'forged'),
+  );
   assert.equal(res.body.userId, 'u-1');
   assert.equal(res.body.internal, KEY);
   assert.equal(res.body.url, '/echo');
@@ -102,8 +114,19 @@ test('agent route is rate limited per user', async () => {
 
 test('unavailable upstream becomes a clean 502', async () => {
   const dead = createApp({
-    config: { NODE_ENV: 'test', CLIENT_URL: 'x', AUTH_SERVICE_URL: 'http://127.0.0.1:1', CHAT_SERVICE_URL: 'http://127.0.0.1:1', AGENT_SERVICE_URL: 'http://127.0.0.1:1', AGENT_RATE_LIMIT_MAX: 9, AGENT_RATE_LIMIT_WINDOW_SECONDS: 9, AUTH_RATE_LIMIT_MAX: 9, AUTH_RATE_LIMIT_WINDOW_SECONDS: 9 },
-    redis, logger: silent,
+    config: {
+      NODE_ENV: 'test',
+      CLIENT_URL: 'x',
+      AUTH_SERVICE_URL: 'http://127.0.0.1:1',
+      CHAT_SERVICE_URL: 'http://127.0.0.1:1',
+      AGENT_SERVICE_URL: 'http://127.0.0.1:1',
+      AGENT_RATE_LIMIT_MAX: 9,
+      AGENT_RATE_LIMIT_WINDOW_SECONDS: 9,
+      AUTH_RATE_LIMIT_MAX: 9,
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: 9,
+    },
+    redis,
+    logger: silent,
   });
   const res = await authed(request(dead).get('/chat/echo'));
   assert.equal(res.status, 502);

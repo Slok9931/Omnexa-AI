@@ -12,7 +12,10 @@ const artifactSchema = new mongoose.Schema(
   { _id: false },
 );
 
-const sourceSchema = new mongoose.Schema({ title: String, url: String, snippet: String }, { _id: false });
+const sourceSchema = new mongoose.Schema(
+  { title: String, url: String, snippet: String },
+  { _id: false },
+);
 
 const attachmentSchema = new mongoose.Schema(
   { name: { type: String, required: true }, size: Number, content: String },

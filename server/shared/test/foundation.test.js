@@ -41,8 +41,15 @@ test('loadEnv applies defaults and coerces values', () => {
 
 test('loadEnv reports every invalid variable', () => {
   assert.throws(
-    () => loadEnv({ MONGODB_URI: z.string().min(1) }, { source: { LOG_LEVEL: 'loud' }, service: 'demo' }),
-    (error) => /demo/.test(error.message) && /MONGODB_URI/.test(error.message) && /LOG_LEVEL/.test(error.message),
+    () =>
+      loadEnv(
+        { MONGODB_URI: z.string().min(1) },
+        { source: { LOG_LEVEL: 'loud' }, service: 'demo' },
+      ),
+    (error) =>
+      /demo/.test(error.message) &&
+      /MONGODB_URI/.test(error.message) &&
+      /LOG_LEVEL/.test(error.message),
   );
 });
 
@@ -54,7 +61,10 @@ test('loadEnv requires an internal key in production', () => {
 });
 
 test('normalizeError hides internals unless asked', () => {
-  assert.equal(normalizeError(new Error('db password is hunter2')).message, 'Internal server error');
+  assert.equal(
+    normalizeError(new Error('db password is hunter2')).message,
+    'Internal server error',
+  );
   assert.equal(normalizeError(new Error('boom'), { exposeInternals: true }).message, 'boom');
   assert.equal(normalizeError(notFound('nope')).status, 404);
   assert.equal(normalizeError({ name: 'CastError' }).status, 400);
@@ -88,13 +98,18 @@ test('validate rejects bad bodies and exposes parsed defaults', async () => {
   assert.equal(bad.body.code, 'VALIDATION_FAILED');
   const ok = await request(app).post('/echo').send({ text: 'hi' });
   assert.deepEqual(ok.body, { text: 'hi', n: 7 });
-  const malformed = await request(app).post('/echo').set('content-type', 'application/json').send('{oops');
+  const malformed = await request(app)
+    .post('/echo')
+    .set('content-type', 'application/json')
+    .send('{oops');
   assert.equal(malformed.body.code, 'INVALID_JSON');
 });
 
 test('internal key and user id guards', async () => {
   const app = buildApp((a) => {
-    a.get('/secure', requireInternalKey('s'.repeat(20)), identifyUser, (req, res) => res.json({ id: req.userId }));
+    a.get('/secure', requireInternalKey('s'.repeat(20)), identifyUser, (req, res) =>
+      res.json({ id: req.userId }),
+    );
   });
   assert.equal((await request(app).get('/secure')).status, 401);
   assert.equal((await request(app).get('/secure').set('x-internal-key', 'wrong')).status, 401);
@@ -121,8 +136,19 @@ test('rate limiter blocks after max and sets headers', async () => {
 });
 
 test('rate limiter fails open when redis is down', async () => {
-  const redis = { incr: async () => { throw new Error('down'); } };
-  const limiter = createRateLimiter({ redis, prefix: 't', windowSeconds: 1, max: 1, keyFn: () => 'u', logger: silent });
+  const redis = {
+    incr: async () => {
+      throw new Error('down');
+    },
+  };
+  const limiter = createRateLimiter({
+    redis,
+    prefix: 't',
+    windowSeconds: 1,
+    max: 1,
+    keyFn: () => 'u',
+    logger: silent,
+  });
   const app = buildApp((a) => a.get('/', limiter, (_req, res) => res.json({ ok: true })));
   assert.equal((await request(app).get('/')).status, 200);
 });

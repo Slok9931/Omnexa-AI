@@ -1,15 +1,16 @@
-import { getModel } from "../config/llmModels.js";
-import { customInstructionsBlock, selectHistory, toLangChainMessages } from "../utils/prompt.js";
-import { extractJson, truncate } from "../utils/text.js";
-import { SystemMessage, HumanMessage } from "@langchain/core/messages";
-import { getRuntime } from "./runtime.js";
-import { streamAnswer } from "./streaming.js";
+import { getModel } from '../config/llmModels.js';
+import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
+import { extractJson, truncate } from '../utils/text.js';
+import { SystemMessage, HumanMessage } from '@langchain/core/messages';
+import { getRuntime } from './runtime.js';
+import { streamAnswer } from './streaming.js';
 
 export const codingAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  const intentLLM = await getModel("intent");
-  const codeLLM = await getModel("coding");
-  const intentRes = await intentLLM.invoke(`You are an intent classifier. Return one of these values: 
+  const intentLLM = await getModel('intent');
+  const codeLLM = await getModel('coding');
+  const intentRes =
+    await intentLLM.invoke(`You are an intent classifier. Return one of these values: 
         - CODE_GENERATION
         - CODE_REVIEW
         - CODE_DEBUGGING
@@ -22,8 +23,8 @@ export const codingAgent = async (state, config) => {
         - CODE_MAINTENANCE
         User request: ${state.rawPrompt}`);
   const intent = String(intentRes.content).trim().toUpperCase();
-  if (intent.includes("CODE_GENERATION")) {
-    emit("status", { message: "Building your project…" });
+  if (intent.includes('CODE_GENERATION')) {
+    emit('status', { message: 'Building your project…' });
     const prompt = `# Role
 
 You are Omnexa AI's coding agent. You turn the user's request into a complete, working front-end project and return it as a single JSON object.
@@ -85,14 +86,26 @@ Before answering, silently verify:
 ${customInstructionsBlock(state.instructions)}
 User request: ${state.prompt}`;
     const response = await codeLLM.invoke(prompt, { signal });
-    const data = extractJson(response.content, "project");
+    const data = extractJson(response.content, 'project');
     if (!Array.isArray(data.files) || (data.files.length === 0 && data.error)) {
-      return { aiResponse: data.error || "I could not turn that into a project. Could you add more detail?", artifacts: [], images: [] };
+      return {
+        aiResponse:
+          data.error || 'I could not turn that into a project. Could you add more detail?',
+        artifacts: [],
+        images: [],
+      };
     }
     return {
-      aiResponse: "Code generated successfully.",
+      aiResponse: 'Code generated successfully.',
       images: [],
-      artifacts: [{ id: Date.now(), type: "Project", title: truncate(state.rawPrompt, 80), files: data.files }],
+      artifacts: [
+        {
+          id: Date.now(),
+          type: 'Project',
+          title: truncate(state.rawPrompt, 80),
+          files: data.files,
+        },
+      ],
     };
   }
   const explainPrompt = `# Role

@@ -31,7 +31,10 @@ export const createServiceClient = ({ baseURL, internalKey, name, timeout = 15_0
           cause: error,
         });
       }
-      throw new AppError(502, `The ${name} service is unavailable`, { code: 'UPSTREAM_UNAVAILABLE', cause: error });
+      throw new AppError(502, `The ${name} service is unavailable`, {
+        code: 'UPSTREAM_UNAVAILABLE',
+        cause: error,
+      });
     }
   };
 };

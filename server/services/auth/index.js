@@ -23,6 +23,8 @@ const app = createApp({
   getFirebaseAuth: () => getAuth(getFirebaseApp()),
   ready: { mongo: async () => mongoose.connection.db.admin().ping(), redis: () => redis.ping() },
 });
-const server = app.listen(config.PORT, () => logger.info(`Auth service is running on port ${config.PORT}`));
+const server = app.listen(config.PORT, () =>
+  logger.info(`Auth service is running on port ${config.PORT}`),
+);
 
 registerGracefulShutdown(server, logger, [() => mongoose.disconnect(), () => redis.quit()]);

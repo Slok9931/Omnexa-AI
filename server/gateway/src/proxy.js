@@ -25,7 +25,9 @@ export const createServiceProxy = ({ target, mountPath, targetPath = '', interna
       error: (error, req, res) => {
         logger.error({ err: error, requestId: req.id, target }, 'proxy error');
         if (res.headersSent || typeof res.status !== 'function') return res.end?.();
-        return res.status(502).json({ message: 'Upstream service unavailable', code: 'UPSTREAM_UNAVAILABLE' });
+        return res
+          .status(502)
+          .json({ message: 'Upstream service unavailable', code: 'UPSTREAM_UNAVAILABLE' });
       },
     },
   });

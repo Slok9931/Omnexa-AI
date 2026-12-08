@@ -15,12 +15,18 @@ export const searchAgent = async (state, config) => {
   emit('status', { message: 'Searching the web…' });
   try {
     const response = await getSearchTool().invoke({ query: state.rawPrompt });
-    const results = (response.results || []).slice(0, MAX_RESULTS).map(({ title, url, content = '' }) => ({
+    const results = (response.results || [])
+      .slice(0, MAX_RESULTS)
+      .map(({ title, url, content = '' }) => ({
+        title,
+        url,
+        content: content.slice(0, MAX_CHARS),
+      }));
+    const sources = results.map(({ title, url, content }) => ({
       title,
       url,
-      content: content.slice(0, MAX_CHARS),
+      snippet: content.slice(0, SNIPPET_CHARS),
     }));
-    const sources = results.map(({ title, url, content }) => ({ title, url, snippet: content.slice(0, SNIPPET_CHARS) }));
     emit('sources', { sources });
     return { searchResults: { results }, sources, images: response.images || [] };
   } catch (error) {

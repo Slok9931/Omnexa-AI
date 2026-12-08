@@ -1,9 +1,9 @@
-import { getModel } from "../config/llmModels.js";
-import { customInstructionsBlock, selectHistory, toLangChainMessages } from "../utils/prompt.js";
-import { fence } from "../utils/text.js";
-import { SystemMessage, HumanMessage } from "@langchain/core/messages";
-import { getRuntime } from "./runtime.js";
-import { streamAnswer } from "./streaming.js";
+import { getModel } from '../config/llmModels.js';
+import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
+import { fence } from '../utils/text.js';
+import { SystemMessage, HumanMessage } from '@langchain/core/messages';
+import { getRuntime } from './runtime.js';
+import { streamAnswer } from './streaming.js';
 
 const GUIDELINES = `# Core Principles
 
@@ -59,9 +59,12 @@ For coding, educational, step-by-step, or comparison questions, use clean Markdo
 const searchBlock = (results = []) =>
   results.length
     ? `\n# Web search results\n\nAnswer using only these results. Cite them inline with their number in square brackets, like [1] or [2][3]. Do not invent sources and do not mention internal tools. If the results do not answer the question, say so.\n\n${results
-        .map((result, index) => `[${index + 1}] ${result.title}\n${result.url}\n${fence(result.content)}`)
-        .join("\n\n")}\n`
-    : "";
+        .map(
+          (result, index) =>
+            `[${index + 1}] ${result.title}\n${result.url}\n${fence(result.content)}`,
+        )
+        .join('\n\n')}\n`
+    : '';
 
 /** Builds the system prompt: identity + guidelines + date + user preferences + search context. */
 export const buildSystemPrompt = ({ instructions, searchResults, now = new Date() } = {}) =>
@@ -74,9 +77,11 @@ ${GUIDELINES}${customInstructionsBlock(instructions)}${searchBlock(searchResults
 
 export const chatAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  const llm = await getModel("chat");
+  const llm = await getModel('chat');
   const messages = [
-    new SystemMessage(buildSystemPrompt({ instructions: state.instructions, searchResults: state.searchResults })),
+    new SystemMessage(
+      buildSystemPrompt({ instructions: state.instructions, searchResults: state.searchResults }),
+    ),
     ...toLangChainMessages(selectHistory(state.messages)),
     new HumanMessage(state.prompt),
   ];

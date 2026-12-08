@@ -9,7 +9,8 @@ export const createChatClient = (options) => {
     saveMessage: (userId, message) => call({ userId, url: '/save-message', data: message }),
     deleteMessage: (userId, conversationId, messageId) =>
       call({ userId, url: '/delete-message', data: { conversationId, messageId } }),
-    renameConversation: (userId, id, title) => call({ userId, url: '/update-conversation', data: { id, title } }),
+    renameConversation: (userId, id, title) =>
+      call({ userId, url: '/update-conversation', data: { id, title } }),
   };
 };
 
@@ -18,6 +19,7 @@ export const createAuthClient = (options) => {
   const call = createServiceClient({ ...options, name: 'auth' });
   return {
     // Preferences are a nice-to-have: never fail a chat turn because of them.
-    getPreferences: (userId) => call({ userId, method: 'get', url: '/preferences' }).catch(() => ({})),
+    getPreferences: (userId) =>
+      call({ userId, method: 'get', url: '/preferences' }).catch(() => ({})),
   };
 };

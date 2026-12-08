@@ -17,7 +17,10 @@ const artifact = z
     title: text(500).optional(),
     format: z.string().max(20).optional(),
     url: z.string().url().optional(),
-    files: z.array(z.object({ name: text(300), content: text(500_000) })).max(60).optional(),
+    files: z
+      .array(z.object({ name: text(300), content: text(500_000) }))
+      .max(60)
+      .optional(),
   })
   .strict();
 
@@ -25,8 +28,15 @@ export const schemas = {
   listQuery: z.object({ q: z.string().trim().min(1).max(100).optional() }),
   idQuery: z.object({ id: objectId }),
   update: z
-    .object({ id: objectId, title: z.string().trim().min(1).max(120).optional(), pinned: z.boolean().optional() })
-    .refine((body) => body.title !== undefined || body.pinned !== undefined, 'Provide a title or pinned'),
+    .object({
+      id: objectId,
+      title: z.string().trim().min(1).max(120).optional(),
+      pinned: z.boolean().optional(),
+    })
+    .refine(
+      (body) => body.title !== undefined || body.pinned !== undefined,
+      'Provide a title or pinned',
+    ),
   idBody: z.object({ id: objectId }),
   saveMessage: z.object({
     conversationId: objectId,
@@ -35,11 +45,23 @@ export const schemas = {
     images: z.array(z.string().url()).max(10).optional(),
     artifacts: z.array(artifact).max(20).optional(),
     sources: z
-      .array(z.object({ title: text(300).optional(), url: z.string().url(), snippet: text(600).optional() }))
+      .array(
+        z.object({
+          title: text(300).optional(),
+          url: z.string().url(),
+          snippet: text(600).optional(),
+        }),
+      )
       .max(20)
       .optional(),
     attachments: z
-      .array(z.object({ name: text(200).min(1), size: z.number().int().nonnegative().optional(), content: text(200_000).optional() }))
+      .array(
+        z.object({
+          name: text(200).min(1),
+          size: z.number().int().nonnegative().optional(),
+          content: text(200_000).optional(),
+        }),
+      )
       .max(5)
       .optional(),
     agent: z.string().max(20).optional(),
@@ -50,7 +72,11 @@ export const schemas = {
     includeAttachmentContent: z.boolean().optional(),
   }),
   deleteMessage: z.object({ conversationId: objectId, messageId: objectId }),
-  feedback: z.object({ conversationId: objectId, messageId: objectId, feedback: z.enum(['up', 'down']).nullable() }),
+  feedback: z.object({
+    conversationId: objectId,
+    messageId: objectId,
+    feedback: z.enum(['up', 'down']).nullable(),
+  }),
 };
 
 export const createApp = ({ config, logger, models, ready = {} }) => {

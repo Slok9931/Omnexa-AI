@@ -12,11 +12,19 @@ const logger = createLogger('agent', { level: config.LOG_LEVEL });
 const turns = createTurnService({
   graph,
   logger,
-  chatClient: createChatClient({ baseURL: config.CHAT_SERVICE_URL, internalKey: config.INTERNAL_API_KEY }),
-  authClient: createAuthClient({ baseURL: config.AUTH_SERVICE_URL, internalKey: config.INTERNAL_API_KEY }),
+  chatClient: createChatClient({
+    baseURL: config.CHAT_SERVICE_URL,
+    internalKey: config.INTERNAL_API_KEY,
+  }),
+  authClient: createAuthClient({
+    baseURL: config.AUTH_SERVICE_URL,
+    internalKey: config.INTERNAL_API_KEY,
+  }),
 });
 
 const app = createApp({ config, logger, turns });
-const server = app.listen(config.PORT, () => logger.info(`Agent service is running on port ${config.PORT}`));
+const server = app.listen(config.PORT, () =>
+  logger.info(`Agent service is running on port ${config.PORT}`),
+);
 
 registerGracefulShutdown(server, logger);
