@@ -8,4 +8,5 @@ export const agentState = Annotation.Root({
     conversationId: Annotation(),
     searchResults: Annotation(),
     images: Annotation(),
+    artifacts: Annotation(),
 })

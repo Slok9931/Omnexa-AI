@@ -42,7 +42,7 @@ function ChatInput() {
         agent: selectedAgent,
       });
           if (typeof response?.answer === 'string') {
-        dispatch(addMessage({ role: 'assistant', content: response.answer, images: response.images }));
+        dispatch(addMessage({ role: 'assistant', content: response?.answer, images: response?.images }));
         setValue('');
       }
     } finally {

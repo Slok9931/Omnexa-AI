@@ -1,5 +1,24 @@
 import mongoose from 'mongoose';
 
+const artifactSchema = new mongoose.Schema({
+    id: {
+        type: Number,
+    },
+    type: {
+        type: String,
+    },
+    files: [
+        {
+            name: {
+                type: String,
+            },
+            content: {
+                type: String,
+            },
+        }
+    ]
+}, { _id: false });
+
 const messageSchema = new mongoose.Schema({
     conversationId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -17,6 +36,10 @@ const messageSchema = new mongoose.Schema({
     },
     images: {
         type: [String],
+        default: []
+    },
+    artifacts: {
+        type: [artifactSchema],
         default: []
     }
 }, { timestamps: true });
