@@ -19,7 +19,7 @@ import {
   setConversationTitle,
   setSelectedConversation,
 } from "../redux/conversationSlice";
-import { addMessage, setArtifacts } from "../redux/messageSlice";
+import { addMessage, setArtifacts, openArtifact } from "../redux/messageSlice";
 import { updateConversation } from "../features/updateConversation";
 
 function ChatInput() {
@@ -65,7 +65,11 @@ function ChatInput() {
             artifacts: response?.artifacts,
           }),
         );
-        dispatch(setArtifacts(response.artifacts || []));
+        const artifacts = response.artifacts || [];
+        dispatch(setArtifacts(artifacts));
+        if (artifacts.length > 0) {
+          dispatch(openArtifact(artifacts.at(-1).id));
+        }
         setValue("");
       }
     } finally {

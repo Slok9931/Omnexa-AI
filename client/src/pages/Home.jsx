@@ -14,10 +14,12 @@ function Home() {
   const dispatch = useDispatch();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const signInInProgress = useRef(false);
+
   const googleLogin = async (token) => {
     const { data } = await api.post("/auth/login", { token });
     dispatch(setUser(data.user));
   };
+
   const handleGoogleSignIn = async () => {
     if (signInInProgress.current) return;
 
@@ -33,33 +35,35 @@ function Home() {
       setIsSigningIn(false);
     }
   };
+
   return (
-    <div className="h-screen flex bg-[#0d0f14] text-white overflow-hidden">
-      {user && <Sidebar />}
-      {user && <Chat />}
-      {user && <Artifact />}
+    <div className="flex h-dvh overflow-hidden bg-[#0d0f14] text-white">
+      {user && (
+        <>
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 *:min-w-0 *:flex-1">
+            <Chat />
+          </div>
+          <Artifact />
+        </>
+      )}
       {!user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="w-85 bg-[#13151c] border border-white/8 rounded-2xl p-7 flex flex-col gap-5">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sign in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+        >
+          <div className="flex w-85 flex-col gap-5 rounded-2xl border border-white/8 bg-[#13151c] p-7">
             <div className="flex flex-col gap-1 text-center">
-              <img
-                src="/Logo.png"
-                alt="Omnexa AI Logo"
-                className="h-12 mx-auto"
-              />
-              <img
-                src="/Name.png"
-                alt="Omnexa AI Logo"
-                className="h-12 mx-auto"
-              />
-              <p className="text-[13px] text-slate-100">
-                Sign in to get started
-              </p>
+              <img src="/Logo.png" alt="" className="mx-auto h-12" />
+              <img src="/Name.png" alt="Omnexa AI" className="mx-auto h-12" />
+              <p className="text-[13px] text-slate-100">Sign in to get started</p>
             </div>
             <button
               onClick={handleGoogleSignIn}
               disabled={isSigningIn}
-              className="w-full flex items-center justify-center gap-3 py-2.75 rounded-xl text-sm font-medium text-white bg-white/10 hover:bg-white/20 transition-all duration-150 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+              className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-white/10 py-2.75 text-sm font-medium text-white transition-all duration-150 hover:bg-white/20 disabled:cursor-wait disabled:opacity-60"
             >
               <FcGoogle size={15} />
               {isSigningIn ? "Signing in..." : "Sign in with Google"}
