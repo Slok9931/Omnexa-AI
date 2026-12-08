@@ -4,10 +4,8 @@ import { getConversations } from "../features/getConversations";
 import { useDispatch, useSelector } from "react-redux";
 import {
   setConversations,
-  addConversation,
   setSelectedConversation,
 } from "../redux/conversationSlice";
-import { createConversation } from "../features/createConversation";
 import { logOut } from "../features/logOut";
 import { setUser } from "../redux/userSlice";
 
@@ -26,13 +24,6 @@ function Sidebar() {
     };
     getConv();
   }, [user?._id]);
-  const createConv = async () => {
-    const newConversation = await createConversation();
-    if (newConversation) {
-      dispatch(addConversation(newConversation));
-      dispatch(setSelectedConversation(newConversation));
-    }
-  };
   return (
     <div
       className={`fixed lg:static inset-y-0 left-0 z-50 ${collapsed ? "w-16" : "w-76"} h-screen shrink-0 bg-[#0d0f14] border-r border-white/8 transition-[width] duration-200`}
@@ -60,7 +51,7 @@ function Sidebar() {
             aria-label="New chat"
             title="New chat"
             className={`w-full flex items-center justify-center ${collapsed ? "" : "gap-2"} text-sm font-medium text-white bg-linear-to-br from-indigo-500 to-violet-700 rounded-xl py-2.5 border-none cursor-pointer hover:opacity-90 transition-opacity duration-150`}
-            onClick={createConv}
+            onClick={() => dispatch(setSelectedConversation(null))}
           >
             <PenSquare size={20} />
             {!collapsed && "New Chat"}
