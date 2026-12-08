@@ -17,6 +17,7 @@ function Chat() {
   useEffect(() => {
     let cancelled = false;
     dispatch(setMessages([]));
+    dispatch(setArtifacts([]));
 
     const getMes = async () => {
       if (selectedConversationId) {
