@@ -2,6 +2,7 @@ import React from 'react'
 import { Code2, FileCode2 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux'
 import MessageBubble from './MessageBubble';
+import FileCard from './FileCard';
 import { openArtifact, setArtifacts } from '../redux/messageSlice';
 
 function ChatMessage() {
@@ -15,6 +16,9 @@ function ChatMessage() {
             {messages?.map((message, index) => (
               <div key={message?._id ?? `${message?.role}-${index}`}>
                     <MessageBubble role={message?.role} content={message?.content} images={message?.images} />
+                    {message?.artifacts?.filter((artifact) => artifact.url).map((artifact) => (
+                      <FileCard key={artifact.url} {...artifact} />
+                    ))}
                     {message?.artifacts?.some((artifact) => artifact.files?.length > 0) && (
                       <div className="mt-3 flex max-w-full flex-col items-start gap-2">
                         {message.artifacts.flatMap((artifact, artifactIndex) =>
