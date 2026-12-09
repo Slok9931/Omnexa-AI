@@ -5,7 +5,7 @@ import { useChatStream } from "../hooks/useChatStream";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { pushToast } from "../redux/uiSlice";
 import { AGENTS } from "../utils/agents";
-import { readAttachment, validateFiles } from "../utils/attachments";
+import { ATTACHMENT_ACCEPT, readAttachment, validateFiles } from "../utils/attachments";
 
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_TEXTAREA_PX = 200;
@@ -148,6 +148,7 @@ function ChatInput() {
               type="file"
               multiple
               hidden
+              accept={ATTACHMENT_ACCEPT}
               onChange={(event) => {
                 addFiles([...event.target.files]);
                 event.target.value = "";
@@ -162,6 +163,9 @@ function ChatInput() {
             >
               <Paperclip size={16} />
             </button>
+            <span className="text-[11px] leading-4 text-slate-500">
+              Text and code files only (e.g. .txt, .md, .json, .js, .py)
+            </span>
           </div>
 
           <div className="flex items-center gap-1">

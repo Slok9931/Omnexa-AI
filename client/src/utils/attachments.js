@@ -7,6 +7,12 @@ const TEXT_EXTENSIONS = new Set([
   "swift", "kt", "sql", "sh", "bash", "html", "htm", "css", "scss", "vue", "svelte",
 ]);
 
+export const ATTACHMENT_ACCEPT = [
+  ...Array.from(TEXT_EXTENSIONS, (extension) => `.${extension}`),
+  "text/*",
+  "application/json",
+].join(",");
+
 const extensionOf = (name = "") => name.split(".").pop().toLowerCase();
 
 export const isTextFile = (file) =>

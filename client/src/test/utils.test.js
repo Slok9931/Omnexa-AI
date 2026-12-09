@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSSEParser } from "../utils/sse.js";
 import { ApiError, toApiError } from "../utils/apiError.js";
 import { groupConversations, sortConversations } from "../utils/groupConversations.js";
-import { MAX_FILES, validateFiles } from "../utils/attachments.js";
+import { ATTACHMENT_ACCEPT, MAX_FILES, validateFiles } from "../utils/attachments.js";
 
 describe("createSSEParser", () => {
   const collect = (chunks) => {
@@ -109,5 +109,14 @@ describe("validateFiles", () => {
     const { accepted, rejected } = validateFiles([], incoming);
     expect(accepted).toHaveLength(MAX_FILES);
     expect(rejected).toHaveLength(2);
+  });
+
+  it("offers only supported text and code types in the file picker", () => {
+    const acceptedTypes = ATTACHMENT_ACCEPT.split(",");
+    expect(acceptedTypes).toContain(".txt");
+    expect(acceptedTypes).toContain(".js");
+    expect(acceptedTypes).toContain(".py");
+    expect(acceptedTypes).toContain("text/*");
+    expect(acceptedTypes).not.toContain(".png");
   });
 });

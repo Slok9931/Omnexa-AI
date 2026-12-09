@@ -64,15 +64,17 @@ export const createAgentController = ({ turns, logger }) => ({
       if (!res.writableFinished) abort.abort();
     });
     sse.start();
+    const titlePromise = turn.isFirstTurn
+      ? turns.generateTitle(turn).catch((error) => {
+          logger.warn({ err: error, requestId: req.id }, 'title generation failed');
+          return null;
+        })
+      : null;
 
     try {
       const result = await turns.execute(turn, { emit: sse.send, signal: abort.signal });
       if (!result.aborted) {
         sse.send('done', { message: result.message });
-        if (turn.isFirstTurn) {
-          const title = await turns.generateTitle(turn);
-          sse.send('title', { title });
-        }
       }
     } catch (error) {
       if (!abort.signal.aborted) {
@@ -81,6 +83,10 @@ export const createAgentController = ({ turns, logger }) => ({
         sse.send('error', { message, code, status });
       }
     } finally {
+      if (titlePromise) {
+        const title = await titlePromise;
+        if (title && !abort.signal.aborted) sse.send('title', { title });
+      }
       sse.close();
     }
   },

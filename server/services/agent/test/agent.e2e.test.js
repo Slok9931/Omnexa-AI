@@ -298,6 +298,17 @@ test('model failures surface as a clean SSE error event', async () => {
   assert.equal(clients.saved.filter((m) => m.role === 'assistant').length, 0);
 });
 
+test('a first-turn error still generates and emits the conversation title', async () => {
+  overrideModel('*', createFakeModel({ reply: () => 'Greeting', fail: true }));
+  const clients = createFakeClients();
+  const events = parseSSE((await stream(build(clients), { prompt: 'hi', agent: 'chat' })).body);
+
+  assert.ok(events.some((e) => e.event === 'error'));
+  assert.equal(events.at(-1).event, 'title');
+  assert.equal(events.at(-1).data.title, 'Greeting');
+  assert.deepEqual(clients.renamed, ['Greeting']);
+});
+
 test('JSON endpoint keeps the original response contract', async () => {
   overrideModel('*', createFakeModel({ words: ['Plain answer'] }));
   const clients = createFakeClients({ stored: [{ _id: '1', role: 'user', content: 'x' }] });
