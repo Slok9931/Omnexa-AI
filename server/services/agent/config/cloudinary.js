@@ -1,7 +1,15 @@
 import { v2 as cloudinary } from 'cloudinary';
 
+let uploadHandler;
+
+/** Test seam: replace the real upload (e.g. to capture the generated file). Pass null to restore. */
+export const setUploadHandler = (handler) => {
+  uploadHandler = handler ?? undefined;
+};
+
 // Configured on first use, so dotenv has already loaded.
 export const uploadBuffer = (buffer, { resourceType, extension }) => {
+  if (uploadHandler) return Promise.resolve(uploadHandler(buffer, { resourceType, extension }));
   const {
     CLOUDINARY_CLOUD_NAME: cloud_name,
     CLOUDINARY_API_KEY: api_key,

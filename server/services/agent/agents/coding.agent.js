@@ -1,5 +1,6 @@
 import { getModel } from '../config/llmModels.js';
 import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
+import { researchBlock } from '../utils/research.js';
 import { extractJson, truncate } from '../utils/text.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
@@ -83,7 +84,7 @@ Before answering, silently verify:
 - File names match the links in index.html.
 - Every id and class used in CSS and JavaScript exists in the HTML.
 - Nothing is a placeholder.
-${customInstructionsBlock(state.instructions)}
+${customInstructionsBlock(state.instructions)}${researchBlock(state)}
 User request: ${state.prompt}`;
     const response = await codeLLM.invoke(prompt, { signal });
     const data = extractJson(response.content, 'project');
@@ -160,7 +161,9 @@ The corrected or optimised code, only when the changes are non-trivial.
 - Name the file in the sentence before the code block when it matters.
 - Add comments in the code only where the logic is not obvious.`;
   const messages = [
-    new SystemMessage(`${explainPrompt}${customInstructionsBlock(state.instructions)}`),
+    new SystemMessage(
+      `${explainPrompt}${customInstructionsBlock(state.instructions)}${researchBlock(state)}`,
+    ),
     ...toLangChainMessages(selectHistory(state.messages)),
     new HumanMessage(state.prompt),
   ];

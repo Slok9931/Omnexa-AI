@@ -7,6 +7,8 @@ const preferencesSchema = new mongoose.Schema(
   {
     customInstructions: { type: String, default: '', maxlength: MAX_INSTRUCTIONS_LENGTH },
     defaultAgent: { type: String, enum: AGENT_CHOICES, default: 'auto' },
+    // Let pdf/ppt/diagram/coding run a quick web search first when it would help.
+    webContext: { type: Boolean, default: true },
   },
   { _id: false },
 );

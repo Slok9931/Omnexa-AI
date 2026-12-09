@@ -86,7 +86,11 @@ test('preferences require the internal key and a user', async () => {
     .get('/preferences')
     .set('x-internal-key', KEY)
     .set('x-user-id', 'u1');
-  assert.deepEqual(ok.body, { customInstructions: 'Be brief', defaultAgent: 'auto' });
+  assert.deepEqual(ok.body, {
+    customInstructions: 'Be brief',
+    defaultAgent: 'auto',
+    webContext: true,
+  });
 });
 
 test('preferences validate input strictly', async () => {
@@ -101,4 +105,14 @@ test('preferences validate input strictly', async () => {
   assert.equal(ok.status, 200);
   assert.equal(ok.body.defaultAgent, 'coding');
   assert.equal(ok.body.customInstructions, 'Answer in French');
+});
+
+test('webContext can be switched off and must be a boolean', async () => {
+  const { app } = build();
+  const put = (body) =>
+    request(app).put('/preferences').set('x-internal-key', KEY).set('x-user-id', 'u1').send(body);
+  const off = await put({ webContext: false });
+  assert.equal(off.status, 200);
+  assert.equal(off.body.webContext, false);
+  assert.equal((await put({ webContext: 'no' })).status, 400);
 });

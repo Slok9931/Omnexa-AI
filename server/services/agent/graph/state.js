@@ -16,6 +16,10 @@ export const agentState = Annotation.Root({
   hasDocuments: Annotation(),
   agent: Annotation(),
   aiResponse: Annotation(),
+  /** Whether the user allows silent web research before pdf/ppt/diagram/coding (default true). */
+  webContext: Annotation(),
+  /** Formatted notes from that research, added to the agent's prompt. */
+  researchContext: Annotation(),
   searchResults: Annotation(),
   sources: Annotation(),
   images: Annotation(),

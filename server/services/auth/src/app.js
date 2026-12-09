@@ -18,6 +18,7 @@ const preferencesBody = z
   .object({
     customInstructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).optional(),
     defaultAgent: z.enum(AGENT_CHOICES).optional(),
+    webContext: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, 'Provide at least one preference to update');

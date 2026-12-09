@@ -68,6 +68,7 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
       hasDocuments,
       isFirstTurn: stored.length === 0 && !regenerate,
       instructions: preferences.customInstructions ?? '',
+      webContext: preferences.webContext !== false,
     };
   };
 
@@ -84,6 +85,7 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
           userId: turn.userId,
           hasDocuments: turn.hasDocuments,
           instructions: turn.instructions,
+          webContext: turn.webContext,
           agent: turn.agent,
         },
         // The signal is passed via `configurable` only. Handing it to LangGraph

@@ -2,6 +2,7 @@ import { uploadBuffer } from '../config/cloudinary.js';
 import { getModel } from '../config/llmModels.js';
 import { generatePPT } from '../utils/generatePPT.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
+import { researchBlock, withSlideSources } from '../utils/research.js';
 import { extractJson } from '../utils/text.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
@@ -70,6 +71,7 @@ Return only one valid JSON object with this shape:
 
 Do not wrap the JSON in Markdown fences. Include 5 to 10 content slides unless the user asks for a different number. Each slide should have 3 to 5 concise points. Escape newlines and quotation marks inside JSON strings.
 
+${researchBlock(state)}
 # Conversation history
 
 ${historyAsText(state.messages)}
@@ -96,7 +98,7 @@ ${state.prompt}`,
   }
 
   emit('status', { message: 'Building the file…' });
-  const presentation = await generatePPT(data);
+  const presentation = await generatePPT(withSlideSources(data, state.sources));
   const output = await presentation.write({ outputType: 'nodebuffer' });
   const pptBuffer = Buffer.isBuffer(output) ? output : Buffer.from(output);
   const url = await uploadBuffer(pptBuffer, { resourceType: 'raw', extension: 'pptx' });

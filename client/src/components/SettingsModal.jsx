@@ -14,6 +14,7 @@ function SettingsModal() {
   const { user, preferences } = useSelector((state) => state.user);
   const [instructions, setInstructions] = useState(preferences.customInstructions);
   const [defaultAgent, setDefaultAgent] = useState(preferences.defaultAgent);
+  const [webContext, setWebContext] = useState(preferences.webContext);
   const [saving, setSaving] = useState(false);
   const textareaRef = useRef(null);
 
@@ -26,12 +27,15 @@ function SettingsModal() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [dispatch]);
 
-  const dirty = instructions.trim() !== preferences.customInstructions || defaultAgent !== preferences.defaultAgent;
+  const dirty =
+    instructions.trim() !== preferences.customInstructions ||
+    defaultAgent !== preferences.defaultAgent ||
+    webContext !== preferences.webContext;
 
   const save = async () => {
     setSaving(true);
     try {
-      dispatch(setPreferences(await updatePreferences({ customInstructions: instructions.trim(), defaultAgent })));
+      dispatch(setPreferences(await updatePreferences({ customInstructions: instructions.trim(), defaultAgent, webContext })));
       dispatch(pushToast({ type: "success", message: "Settings saved." }));
       close();
     } catch (error) {
@@ -95,6 +99,28 @@ function SettingsModal() {
             ))}
           </div>
         </fieldset>
+
+        <div className="mt-5 flex items-start justify-between gap-4 rounded-xl border border-white/8 bg-white/3 p-3.5">
+          <div className="min-w-0">
+            <p id="web-context-label" className="text-sm font-medium text-slate-200">Web research for files and diagrams</p>
+            <p id="web-context-help" className="mt-1 text-xs leading-relaxed text-slate-500">
+              Before writing a PDF or deck, drawing a diagram or coding, Omnexa can run a quick web search when the request
+              needs real-world facts (for example "a PDF about a company"). Only a short search query is sent, never your
+              uploaded files. Sources are listed in the result.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={webContext}
+            aria-labelledby="web-context-label"
+            aria-describedby="web-context-help"
+            onClick={() => setWebContext((value) => !value)}
+            className={`relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${webContext ? "bg-indigo-500" : "bg-white/15"}`}
+          >
+            <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${webContext ? "translate-x-5" : ""}`} />
+          </button>
+        </div>
 
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={close} className="cursor-pointer rounded-lg bg-white/8 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-white/15">Cancel</button>

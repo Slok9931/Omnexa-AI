@@ -1,6 +1,6 @@
 import { notFound } from '../../../../shared/errors.js';
 
-const DEFAULTS = { customInstructions: '', defaultAgent: 'auto' };
+const DEFAULTS = { customInstructions: '', defaultAgent: 'auto', webContext: true };
 
 export const createPreferencesController = ({ User }) => ({
   get: async (req, res) => {

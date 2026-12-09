@@ -1,6 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-export const DEFAULT_PREFERENCES = { customInstructions: "", defaultAgent: "auto" };
+export const DEFAULT_PREFERENCES = { customInstructions: "", defaultAgent: "auto", webContext: true };
 
 const userSlice = createSlice({
   name: "user",

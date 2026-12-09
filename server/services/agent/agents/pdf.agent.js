@@ -2,6 +2,7 @@ import { uploadBuffer } from '../config/cloudinary.js';
 import { getModel } from '../config/llmModels.js';
 import generatePDF from '../utils/generatePDF.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
+import { researchBlock, withPdfSources } from '../utils/research.js';
 import { extractJson } from '../utils/text.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
@@ -87,6 +88,7 @@ Return only one valid JSON object with this shape:
 
 Do not wrap the JSON in Markdown fences. Escape newlines and quotation marks inside JSON strings.
 
+${researchBlock(state)}
 # Conversation history
 
 ${historyAsText(state.messages)}
@@ -106,7 +108,7 @@ ${state.prompt}`,
   }
 
   emit('status', { message: 'Typesetting the PDF…' });
-  const pdfBuffer = await generatePDF(data);
+  const pdfBuffer = await generatePDF(withPdfSources(data, state.sources));
   const url = await uploadBuffer(pdfBuffer, { resourceType: 'raw', extension: 'pdf' });
   const title = String(data.title || 'Generated document');
 

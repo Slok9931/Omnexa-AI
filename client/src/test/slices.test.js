@@ -90,7 +90,7 @@ describe("uiSlice and userSlice", () => {
   it("applies preference defaults and resets on sign-out", () => {
     const store = createStore();
     store.dispatch(setUser({ _id: "u", preferences: { defaultAgent: "coding" } }));
-    expect(store.getState().user.preferences).toEqual({ customInstructions: "", defaultAgent: "coding" });
+    expect(store.getState().user.preferences).toEqual({ customInstructions: "", defaultAgent: "coding", webContext: true });
     store.dispatch(clearUser());
     expect(store.getState().user).toMatchObject({ user: null, checked: true });
     expect(store.getState().user.preferences.defaultAgent).toBe("auto");
