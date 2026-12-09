@@ -66,11 +66,11 @@ function ConversationItem({ conversation, selected, collapsed, onSelect, onRenam
             onClick={onSelect}
             onDoubleClick={startEditing}
             aria-current={selected ? "true" : undefined}
-            className={`min-w-0 flex-1 cursor-pointer truncate bg-transparent text-left text-[13px] font-medium focus:outline-none focus-visible:underline ${selected ? "text-slate-100" : "text-slate-300"}`}
+            className={`min-w-0 flex-1 cursor-pointer line-clamp-2 bg-transparent text-left text-[13px] font-medium focus:outline-none focus-visible:underline lg:group-hover:pr-20 lg:group-hover:line-clamp-1 lg:group-focus-within:pr-20 lg:group-focus-within:line-clamp-1 ${selected ? "text-slate-100" : "text-slate-300"}`}
           >
             {conversation.title}
           </button>
-          <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+          <div className="flex shrink-0 items-center gap-0.5 lg:absolute lg:right-3 lg:top-1/2 lg:-translate-y-1/2 lg:opacity-0 lg:transition-opacity lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
             <button type="button" aria-label={conversation.pinned ? "Unpin conversation" : "Pin conversation"} title={conversation.pinned ? "Unpin" : "Pin"} onClick={onTogglePin} className={iconButton}>
               {conversation.pinned ? <PinOff size={13} /> : <Pin size={13} />}
             </button>
