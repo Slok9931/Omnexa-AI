@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { Download } from "lucide-react";
+import { Download, FileText, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import Markdown from "./Markdown";
 import CopyButton from "./CopyButton";
+import SourceList from "./SourceList";
+import { getAgent } from "../utils/agents";
 
 function Avatar() {
   return (
@@ -92,7 +94,61 @@ function Lightbox({ src, onClose }) {
   );
 }
 
-function MessageBubble({ role, content = "", images = [], isStreaming = false }) {
+const actionButton =
+  "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
+
+function MessageActions({ content, feedback, canRegenerate, onRegenerate, onFeedback }) {
+  const toggle = (value) => onFeedback(feedback === value ? null : value);
+  return (
+    <div className="-ml-2 mt-2 flex items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
+      <CopyButton text={content} label="Copy response" />
+      {canRegenerate && (
+        <button type="button" onClick={onRegenerate} aria-label="Regenerate response" className={`${actionButton} text-slate-400 hover:text-slate-100`}>
+          <RefreshCw size={13} aria-hidden="true" /> Retry
+        </button>
+      )}
+      {onFeedback && (
+        <>
+          <button type="button" onClick={() => toggle("up")} aria-pressed={feedback === "up"} aria-label="Good response" className={`${actionButton} ${feedback === "up" ? "text-emerald-400" : "text-slate-400 hover:text-slate-100"}`}>
+            <ThumbsUp size={13} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => toggle("down")} aria-pressed={feedback === "down"} aria-label="Bad response" className={`${actionButton} ${feedback === "down" ? "text-red-400" : "text-slate-400 hover:text-slate-100"}`}>
+            <ThumbsDown size={13} aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AttachmentChips({ attachments }) {
+  if (!attachments?.length) return null;
+  return (
+    <ul className="mb-2 flex flex-wrap gap-1.5">
+      {attachments.map((file) => (
+        <li key={file.name} className="flex max-w-full items-center gap-1.5 rounded-md bg-black/20 px-2 py-1 text-xs text-indigo-50">
+          <FileText size={12} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{file.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MessageBubble({
+  role,
+  content = "",
+  images = [],
+  sources = [],
+  attachments = [],
+  feedback = null,
+  agent,
+  partial = false,
+  isStreaming = false,
+  canRegenerate = false,
+  onRegenerate,
+  onFeedback,
+}) {
   const isUser = role === "user";
   const [lightBox, setLightBox] = useState(null);
   const [failedImages, setFailedImages] = useState(() => new Set());
@@ -126,6 +182,7 @@ function MessageBubble({ role, content = "", images = [], isStreaming = false })
             onOpen={setLightBox}
             onError={handleImageError}
           />
+          <AttachmentChips attachments={attachments} />
           {hasText && <p className="whitespace-pre-wrap">{content}</p>}
         </div>
         {lightBox && <Lightbox src={lightBox} onClose={closeLightBox} />}
@@ -147,10 +204,19 @@ function MessageBubble({ role, content = "", images = [], isStreaming = false })
           onError={handleImageError}
         />
         {showTyping ? <TypingIndicator /> : hasText && <Markdown content={content} />}
+        <SourceList sources={sources} />
+        {partial && !isStreaming && <p className="mt-2 text-xs text-slate-500">Response stopped.</p>}
         {hasText && !isStreaming && (
-          <div className="-ml-2 mt-2 flex items-center opacity-100 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
-            <CopyButton text={content} label="Copy response" />
-          </div>
+          <MessageActions
+            content={content}
+            feedback={feedback}
+            canRegenerate={canRegenerate}
+            onRegenerate={onRegenerate}
+            onFeedback={onFeedback}
+          />
+        )}
+        {agent && !isStreaming && getAgent(agent) && agent !== "chat" && (
+          <p className="mt-1 text-[10.5px] uppercase tracking-widest text-slate-600">{getAgent(agent).label} agent</p>
         )}
       </div>
       {lightBox && <Lightbox src={lightBox} onClose={closeLightBox} />}

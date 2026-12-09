@@ -1,46 +1,50 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import ChatNav from "./ChatNav";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
-import { useDispatch, useSelector } from "react-redux";
-import { getMessages } from "../features/getMessages";
-import { setMessages, setArtifacts, openArtifact } from "../redux/messageSlice";
+import { getMessages } from "../features/messages";
+import { stopStreaming } from "../hooks/useChatStream";
+import { endStream, openArtifact, setArtifacts, setLoadedFor, setMessages } from "../redux/messageSlice";
+import { pushToast } from "../redux/uiSlice";
+import { toApiError } from "../utils/apiError";
 
 function Chat() {
-  const { selectedConversation } = useSelector((state) => state.conversation);
-  const { localRevision } = useSelector((state) => state.message);
   const dispatch = useDispatch();
-  const localRevisionRef = useRef(localRevision);
-  localRevisionRef.current = localRevision;
-  const selectedConversationId = selectedConversation?._id;
+  const store = useStore();
+  const selectedConversationId = useSelector((state) => state.conversation.selectedConversation?._id);
 
   useEffect(() => {
-    let cancelled = false;
+    // A conversation that was just created by sending a message is already
+    // "loaded" (its messages are live in the store); reloading would wipe them.
+    if (selectedConversationId && store.getState().message.loadedFor === selectedConversationId) return undefined;
+
+    stopStreaming();
+    dispatch(endStream());
     dispatch(setMessages([]));
     dispatch(setArtifacts([]));
+    dispatch(setLoadedFor(null));
+    if (!selectedConversationId) return undefined;
 
-    const getMes = async () => {
-      if (selectedConversationId) {
-        const revisionAtRequest = localRevisionRef.current;
-        const data = await getMessages(selectedConversationId);
-        if (!cancelled && localRevisionRef.current === revisionAtRequest) {
-          dispatch(setMessages(data));
-          const artifacts = data.flatMap((message) => message.artifacts || []);
-          dispatch(setArtifacts(artifacts));
-          if (artifacts.length > 0) {
-            dispatch(openArtifact(artifacts.at(-1).id));
-          }
-        }
-      }
-    };
-    getMes();
+    let cancelled = false;
+    getMessages(selectedConversationId)
+      .then((data) => {
+        if (cancelled) return;
+        dispatch(setMessages(data));
+        dispatch(setLoadedFor(selectedConversationId));
+        const artifacts = data.flatMap((message) => message.artifacts || []);
+        dispatch(setArtifacts(artifacts));
+        if (artifacts.length > 0) dispatch(openArtifact(artifacts.at(-1).id));
+      })
+      .catch((error) => !cancelled && dispatch(pushToast({ type: "error", message: toApiError(error).message })));
 
     return () => {
       cancelled = true;
     };
-  }, [selectedConversationId, dispatch]);
+  }, [selectedConversationId, dispatch, store]);
+
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex h-full flex-1 flex-col">
       <ChatNav />
       <ChatMessage />
       <ChatInput />

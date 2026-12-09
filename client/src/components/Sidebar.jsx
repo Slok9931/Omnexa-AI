@@ -1,147 +1,247 @@
-import { useState, useEffect } from "react";
-import { LogOut, MessageSquare, PenSquare, User } from "lucide-react";
-import { getConversations } from "../features/getConversations";
+import { useEffect, useMemo, useState } from "react";
+import { LogOut, PenSquare, Search, Settings, User, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import ConversationItem from "./ConversationItem";
+import ConfirmDialog from "./ConfirmDialog";
+import { deleteConversation, getConversations, updateConversation } from "../features/conversations";
+import { logOut } from "../features/session";
 import {
+  patchConversation,
+  removeConversation,
   setConversations,
   setSelectedConversation,
 } from "../redux/conversationSlice";
-import { logOut } from "../features/logOut";
-import { setUser } from "../redux/userSlice";
+import { setMessages } from "../redux/messageSlice";
+import { pushToast, setSettingsOpen, setSidebarOpen } from "../redux/uiSlice";
+import { clearUser } from "../redux/userSlice";
+import { toApiError } from "../utils/apiError";
+import { groupConversations } from "../utils/groupConversations";
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 function Sidebar() {
+  const dispatch = useDispatch();
+  const { conversations, selectedConversation } = useSelector((state) => state.conversation);
+  const { user } = useSelector((state) => state.user);
+  const drawerOpen = useSelector((state) => state.ui.sidebarOpen);
+
   const [collapsed, setCollapsed] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
-  const dispatch = useDispatch();
-  const { conversations, selectedConversation } = useSelector(
-    (state) => state.conversation,
-  );
-  const { user } = useSelector((state) => state.user);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState({ query: "", list: null });
+  const [pendingDelete, setPendingDelete] = useState(null);
+
+  const fail = (error) => dispatch(pushToast({ type: "error", message: toApiError(error).message }));
+
   useEffect(() => {
-    const getConv = async () => {
-      const conversations = await getConversations();
-      dispatch(setConversations(conversations));
-    };
-    getConv();
+    getConversations()
+      .then((list) => dispatch(setConversations(list)))
+      .catch(fail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
+
+  // Server-side search (titles and message text), debounced.
+  const trimmedQuery = query.trim();
+  const results = trimmedQuery ? search.list : null;
+
+  useEffect(() => {
+    if (!trimmedQuery) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getConversations(trimmedQuery)
+        .then((list) => !cancelled && setSearch({ query: trimmedQuery, list }))
+        .catch((error) => !cancelled && fail(error));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trimmedQuery]);
+
+  const byId = useMemo(() => new Map(conversations.map((conversation) => [conversation._id, conversation])), [conversations]);
+  const visible = results ? results.filter((item) => byId.has(item._id)).map((item) => byId.get(item._id)) : conversations;
+  const groups = useMemo(() => (results ? [] : groupConversations(conversations)), [conversations, results]);
+
+  const select = (conversation) => {
+    dispatch(setSelectedConversation(conversation));
+    dispatch(setSidebarOpen(false));
+  };
+
+  const startNewChat = () => {
+    dispatch(setSelectedConversation(null));
+    dispatch(setSidebarOpen(false));
+  };
+
+  const optimisticUpdate = async (conversation, changes) => {
+    const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, conversation[key]]));
+    dispatch(patchConversation({ id: conversation._id, ...changes }));
+    try {
+      await updateConversation(conversation._id, changes);
+    } catch (error) {
+      dispatch(patchConversation({ id: conversation._id, ...previous }));
+      fail(error);
+    }
+  };
+
+  const confirmDelete = async () => {
+    const conversation = pendingDelete;
+    setPendingDelete(null);
+    try {
+      await deleteConversation(conversation._id);
+      dispatch(removeConversation(conversation._id));
+      dispatch(pushToast({ type: "success", message: "Conversation deleted." }));
+    } catch (error) {
+      fail(error);
+    }
+  };
+
+  const signOut = () => {
+    logOut();
+    dispatch(clearUser());
+    dispatch(setConversations([]));
+    dispatch(setSelectedConversation(null));
+    dispatch(setMessages([]));
+  };
+
+  const renderItem = (conversation) => (
+    <ConversationItem
+      key={conversation._id}
+      conversation={conversation}
+      selected={selectedConversation?._id === conversation._id}
+      collapsed={collapsed}
+      onSelect={() => select(conversation)}
+      onRename={(title) => optimisticUpdate(conversation, { title })}
+      onTogglePin={() => optimisticUpdate(conversation, { pinned: !conversation.pinned })}
+      onDelete={() => setPendingDelete(conversation)}
+    />
+  );
+
   return (
-    <div
-      className={`fixed lg:static inset-y-0 left-0 z-50 ${collapsed ? "w-16" : "w-76"} h-screen shrink-0 bg-[#0d0f14] border-r border-white/8 transition-[width] duration-200`}
-    >
-      <div className="flex flex-col h-full">
-        <div
-          className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5"} p-4`}
-        >
-          <button
-            type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="shrink-0 border-0 bg-transparent p-0 cursor-pointer"
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            <img src="/Logo.png" alt="Omnexa AI" className="w-7 h-7" />
-          </button>
-          {!collapsed && (
-            <img src="/Name.png" alt="Omnexa AI" className="h-10" />
-          )}
-        </div>
-        <div className={`${collapsed ? "px-2" : "px-4"} pt-4 pb-1`}>
-          <button
-            type="button"
-            aria-label="New chat"
-            title="New chat"
-            className={`w-full flex items-center justify-center ${collapsed ? "" : "gap-2"} text-sm font-medium text-white bg-linear-to-br from-indigo-500 to-violet-700 rounded-xl py-2.5 border-none cursor-pointer hover:opacity-90 transition-opacity duration-150`}
-            onClick={() => dispatch(setSelectedConversation(null))}
-          >
-            <PenSquare size={20} />
-            {!collapsed && "New Chat"}
-          </button>
-        </div>
-        {!collapsed && (
-          <div className="px-5 pt-4 pb-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-slate-400">
-            {conversations.length === 0 ? "No conversations yet" : "Recents"}
-          </div>
-        )}
-        <div className="flex-1 overflow-y-auto px-2.5 pb-2 scrollbar-none [&::-webkit-scrollbar]:hidden">
-          {conversations.map((conversation) => (
+    <>
+      {drawerOpen && <div aria-hidden="true" onClick={() => dispatch(setSidebarOpen(false))} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />}
+      <aside
+        aria-label="Conversations"
+        className={`fixed inset-y-0 left-0 z-50 h-dvh w-72 shrink-0 border-r border-white/8 bg-[#0d0f14] transition-[width,transform] duration-200 lg:static lg:translate-x-0 ${collapsed ? "lg:w-16" : "lg:w-76"} ${drawerOpen ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="flex h-full flex-col">
+          <div className={`flex items-center ${collapsed ? "lg:justify-center" : ""} gap-2.5 p-4`}>
             <button
               type="button"
-              key={conversation._id}
-              title={collapsed ? conversation.title : undefined}
-              aria-label={conversation.title}
-              className={`w-full flex items-center ${collapsed ? "justify-center px-0" : "gap-2.5 px-3"} py-1.5 mb-1.5 rounded-[10px] border cursor-pointer transition-colors duration-150 ${
-                selectedConversation?._id === conversation?._id
-                  ? "bg-indigo-500/10 border-indigo-500/18"
-                  : "bg-transparent border-transparent hover:bg-white/5"
-              }`}
-              onClick={() => dispatch(setSelectedConversation(conversation))}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="shrink-0 cursor-pointer border-0 bg-transparent p-0"
+              onClick={() => setCollapsed(!collapsed)}
             >
-              <div
-                className={`flex items-center justify-center shrink-0 w-7 h-7 rounded-lg ${
-                  selectedConversation?._id === conversation?._id
-                    ? "text-indigo-400 bg-indigo-500/15"
-                    : "text-slate-500 bg-white/5"
-                }`}
-              >
-                <MessageSquare size={16} />
-              </div>
-              {!collapsed && (
-                <span
-                  className={`text-[13px] font-medium truncate ${selectedConversation?._id === conversation?._id ? "text-slate-100" : "text-slate-300"}`}
-                >
-                  {conversation.title}
-                </span>
-              )}
+              <img src="/Logo.png" alt="Omnexa AI" className="h-7 w-7" />
             </button>
-          ))}
-        </div>
-        <div className="mx-2.5 h-px bg-white/6"></div>
-        <div className={`${collapsed ? "p-3" : "p-3.5"}`}>
-          {user && (
-            <div
-              className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}
+            {!collapsed && <img src="/Name.png" alt="Omnexa AI" className="h-10" />}
+            <button type="button" aria-label="Close sidebar" onClick={() => dispatch(setSidebarOpen(false))} className="ml-auto cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden">
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className={`${collapsed ? "px-2" : "px-4"} pb-1 pt-2`}>
+            <button
+              type="button"
+              aria-label="New chat"
+              title="New chat (Ctrl+Shift+O)"
+              className={`flex w-full cursor-pointer items-center justify-center ${collapsed ? "" : "gap-2"} rounded-xl border-none bg-linear-to-br from-indigo-500 to-violet-700 py-2.5 text-sm font-medium text-white transition-opacity duration-150 hover:opacity-90`}
+              onClick={startNewChat}
             >
-              {user?.avatar && !avatarError ? (
-                <img
-                  src={user?.avatar}
-                  alt="User Avatar"
-                  className="w-9 h-9 rounded-full"
-                  onError={() => setAvatarError(true)}
+              <PenSquare size={20} />
+              {!collapsed && "New Chat"}
+            </button>
+          </div>
+
+          {!collapsed && (
+            <div className="px-4 pt-3">
+              <label className="relative block">
+                <span className="sr-only">Search conversations</span>
+                <Search size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search chats"
+                  className="w-full rounded-lg border border-white/7 bg-white/3 py-2 pl-8 pr-3 text-[13px] text-slate-200 outline-none transition-colors placeholder:text-slate-600 focus:border-indigo-400/40"
                 />
-              ) : (
-                <User size={32} className="text-slate-400" />
-              )}
-              {!collapsed && (
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium text-slate-100">
-                    {user?.name || "User"}
-                  </span>
-                  <span className="text-xs text-slate-400 truncate">
-                    {user?.email || "user@example.com"}
-                  </span>
-                </div>
-              )}
+              </label>
             </div>
           )}
+
+          <nav className="flex-1 overflow-y-auto px-2.5 pb-2 pt-2 scrollbar-none [&::-webkit-scrollbar]:hidden">
+            {results ? (
+              <>
+                {!collapsed && <SectionLabel>{visible.length ? `${visible.length} result${visible.length === 1 ? "" : "s"}` : "No matching chats"}</SectionLabel>}
+                {visible.map(renderItem)}
+              </>
+            ) : conversations.length === 0 ? (
+              !collapsed && <SectionLabel>No conversations yet</SectionLabel>
+            ) : (
+              groups.map((group) => (
+                <section key={group.label}>
+                  {!collapsed && <SectionLabel>{group.label}</SectionLabel>}
+                  {group.items.map(renderItem)}
+                </section>
+              ))
+            )}
+          </nav>
+
+          <div className="mx-2.5 h-px bg-white/6" />
+          <div className={collapsed ? "p-3" : "p-3.5"}>
+            {user && (
+              <button
+                type="button"
+                onClick={() => dispatch(setSettingsOpen(true))}
+                aria-label="Open settings"
+                title="Settings"
+                className={`flex w-full cursor-pointer items-center ${collapsed ? "justify-center" : "gap-3"} rounded-lg bg-transparent p-1 text-left transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+              >
+                {user.avatar && !avatarError ? (
+                  <img src={user.avatar} alt="" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full" onError={() => setAvatarError(true)} />
+                ) : (
+                  <User size={32} className="text-slate-400" />
+                )}
+                {!collapsed && (
+                  <>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium text-slate-100">{user.name || "User"}</span>
+                      <span className="truncate text-xs text-slate-400">{user.email}</span>
+                    </span>
+                    <Settings size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="Logout"
+            title="Logout"
+            className={`${collapsed ? "mx-2" : "mx-4"} mb-3 flex cursor-pointer items-center justify-center ${collapsed ? "" : "gap-2"} rounded-xl border-none bg-red-500/50 py-2.5 text-sm font-medium text-white transition-opacity duration-150 hover:opacity-90`}
+            onClick={signOut}
+          >
+            <LogOut size={20} />
+            {!collapsed && "Logout"}
+          </button>
         </div>
-        <button
-          type="button"
-          aria-label="Logout"
-          title="Logout"
-          className={`${collapsed ? "mx-2" : "mx-4"} mb-2 flex items-center justify-center ${collapsed ? "" : "gap-2"} text-sm font-medium text-white bg-red-500/50 rounded-xl py-2.5 border-none cursor-pointer hover:opacity-90 transition-opacity duration-150`}
-          onClick={() => {
-            logOut();
-            dispatch(setUser(null));
-            dispatch(setConversations([]));
-            dispatch(setSelectedConversation(null));
-          }}
-        >
-          <LogOut size={20} />
-          {!collapsed && "Logout"}
-        </button>
-      </div>
-    </div>
+      </aside>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Delete this conversation?"
+          message={`"${pendingDelete.title}" and all of its messages will be permanently deleted.`}
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+    </>
   );
+}
+
+function SectionLabel({ children }) {
+  return <div className="px-2.5 pb-1.5 pt-3 text-[10.5px] font-semibold uppercase tracking-widest text-slate-400">{children}</div>;
 }
 
 export default Sidebar;

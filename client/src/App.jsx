@@ -1,25 +1,38 @@
-import { useEffect } from "react"
-import Home from "./pages/Home"
-import getCurrentUser from "./features/getCurrentUser"
-import { useDispatch } from "react-redux"
-import { setUser } from "./redux/userSlice"
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import Home from "./pages/Home";
+import getCurrentUser from "./features/getCurrentUser";
+import { getPreferences } from "./features/preferences";
+import { setUnauthorizedHandler } from "./utils/axios";
+import { clearUser, setPreferences, setUser } from "./redux/userSlice";
+import { pushToast } from "./redux/uiSlice";
 
 function App() {
   const dispatch = useDispatch();
+  const userId = useSelector((state) => state.user.user?._id);
+
+  // Any API call that answers 401 means the session is gone: return to sign-in.
   useEffect(() => {
-    const getUser = async () => {
-      const user = await getCurrentUser();
-      if (user) {
-        dispatch(setUser(user));
-      }
-    };
-    getUser();
-  }, [])
-  return (
-    <>
-      <Home />
-    </>
-  )
+    setUnauthorizedHandler(() => {
+      dispatch(clearUser());
+      dispatch(pushToast({ type: "info", message: "Your session has expired. Please sign in again." }));
+    });
+  }, [dispatch]);
+
+  useEffect(() => {
+    getCurrentUser().then((user) => dispatch(user ? setUser(user) : clearUser()));
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!userId) return;
+    getPreferences()
+      .then((preferences) => dispatch(setPreferences(preferences)))
+      .catch(() => {
+        /* defaults are fine; preferences are optional */
+      });
+  }, [userId, dispatch]);
+
+  return <Home />;
 }
 
-export default App
+export default App;

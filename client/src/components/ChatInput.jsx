@@ -1,168 +1,203 @@
-import {
-  Code2,
-  FileText,
-  Globe,
-  ImageIcon,
-  MessageSquare,
-  Mic,
-  Paperclip,
-  Presentation,
-  Send,
-  Zap,
-} from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { sendMessage } from "../features/sendMessage";
-import { createConversation } from "../features/createConversation";
-import {
-  addConversation,
-  setConversationTitle,
-  setSelectedConversation,
-} from "../redux/conversationSlice";
-import { addMessage, setArtifacts, openArtifact } from "../redux/messageSlice";
-import { updateConversation } from "../features/updateConversation";
+import { useChatStream } from "../hooks/useChatStream";
+import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
+import { pushToast } from "../redux/uiSlice";
+import { AGENTS } from "../utils/agents";
+import { readAttachment, validateFiles } from "../utils/attachments";
+
+const MAX_PROMPT_CHARS = 20_000;
+const MAX_TEXTAREA_PX = 200;
 
 function ChatInput() {
-  const [value, setValue] = useState("");
-  const [isSending, setIsSending] = useState(false);
-  const [selectedAgent, setSelectedAgent] = useState("auto");
-  const sendInProgress = useRef(false);
   const dispatch = useDispatch();
+  const { send, stop } = useChatStream();
   const { selectedConversation } = useSelector((state) => state.conversation);
-  const sendMes = async () => {
+  const { stream } = useSelector((state) => state.message);
+  const { defaultAgent } = useSelector((state) => state.user.preferences);
+
+  const [value, setValue] = useState("");
+  const [files, setFiles] = useState([]);
+  // A chip click overrides the default only until the default itself changes
+  // (e.g. the user saves new Settings), so a saved default always wins.
+  const [override, setOverride] = useState(null);
+  const selectedAgent = override?.basedOn === defaultAgent ? override.agent : defaultAgent;
+  const setSelectedAgent = (agent) => setOverride({ agent, basedOn: defaultAgent });
+  const [dragging, setDragging] = useState(false);
+  const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const isStreaming = stream.active;
+
+  // Refocus the box when the user starts or switches chats.
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, [selectedConversation?._id]);
+
+  // Grow with the text up to a cap, then scroll.
+  useEffect(() => {
+    const element = textareaRef.current;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, MAX_TEXTAREA_PX)}px`;
+  }, [value]);
+
+  const { supported: voiceSupported, listening, toggle: toggleVoice, stop: stopVoice } = useSpeechRecognition({
+    onTranscript: (text) => setValue((current) => (current ? `${current} ${text}` : text)),
+    onError: (message) => dispatch(pushToast({ type: "error", message })),
+  });
+
+  const addFiles = async (incoming) => {
+    const { accepted, rejected } = validateFiles(files, incoming);
+    rejected.forEach(({ name, reason }) => dispatch(pushToast({ type: "error", message: `${name}: ${reason}` })));
+
+    const read = await Promise.all(accepted.map(readAttachment));
+    const attachments = read.filter(Boolean);
+    if (attachments.length < accepted.length) dispatch(pushToast({ type: "error", message: "Binary files cannot be attached." }));
+    setFiles((current) => [...current, ...attachments]);
+  };
+
+  const submit = async () => {
     const prompt = value.trim();
-    if (!prompt || sendInProgress.current) return;
-    sendInProgress.current = true;
-    setIsSending(true);
-    try {
-      let conversation = selectedConversation;
-      if (!conversation?._id) {
-        conversation = await createConversation();
-        if (!conversation?._id) return;
-        dispatch(addConversation(conversation));
-        dispatch(setSelectedConversation(conversation));
-      }
-      if (conversation.title === "New Conversation") {
-        const title = prompt.substring(0, 20) + "...";
-        await updateConversation({ id: conversation._id, title });
-        dispatch(setConversationTitle({ id: conversation._id, title }));
-        conversation = { ...conversation, title };
-        dispatch(setSelectedConversation(conversation));
-      }
-      dispatch(addMessage({ role: "user", content: value.trim() }));
-      setValue("");
-      const response = await sendMessage({
-        conversationId: conversation._id,
-        prompt,
-        agent: selectedAgent,
-      });
-      if (typeof response?.answer === "string") {
-        dispatch(
-          addMessage({
-            role: "assistant",
-            content: response?.answer,
-            images: response?.images,
-            artifacts: response?.artifacts,
-          }),
-        );
-        const artifacts = response.artifacts || [];
-        dispatch(setArtifacts(artifacts));
-        if (artifacts.length > 0) {
-          dispatch(openArtifact(artifacts.at(-1).id));
-        }
-        setValue("");
-      }
-    } finally {
-      sendInProgress.current = false;
-      setIsSending(false);
+    if (!prompt || isStreaming) return;
+    stopVoice();
+
+    const attachments = files;
+    setValue("");
+    setFiles([]);
+    const sent = await send({ prompt, agent: selectedAgent, attachments });
+    if (!sent) {
+      // Nothing left the browser: put the draft back.
+      setValue((current) => current || prompt);
+      setFiles((current) => (current.length ? current : attachments));
     }
   };
 
-  const agents = [
-    {
-      id: "auto",
-      icon: Zap,
-      label: "Auto",
-    },
-    {
-      id: "chat",
-      icon: MessageSquare,
-      label: "Chat",
-    },
-    {
-      id: "coding",
-      icon: Code2,
-      label: "Coding",
-    },
-    {
-      id: "pdf",
-      icon: FileText,
-      label: "PDF",
-    },
-    {
-      id: "ppt",
-      icon: Presentation,
-      label: "PPT",
-    },
-    {
-      id: "image",
-      icon: ImageIcon,
-      label: "Image",
-    },
-    {
-      id: "search",
-      icon: Globe,
-      label: "Search",
-    },
-  ];
+  const canSend = value.trim().length > 0 && !isStreaming;
+
   return (
-    <div className="w-full overflow-hidden px-3 md:px-5 py-4 bg-[#0d0f14]">
-      <div className="flex flex-col gap-2 bg-white/3 border border-white/7 rounded-2xl px-4 pt-3.5 pb-3">
-        <div className="flex w-full gap-2 pr-2 flex-wrap">
-          {agents.map((agent) => (
+    <div className="w-full overflow-hidden bg-[#0d0f14] px-3 py-4 md:px-5">
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          addFiles([...event.dataTransfer.files]);
+        }}
+        className={`mx-auto flex max-w-4xl flex-col gap-2 rounded-2xl border px-4 pb-3 pt-3.5 transition-colors ${dragging ? "border-indigo-400/60 bg-indigo-500/8" : "border-white/7 bg-white/3"}`}
+      >
+        <div role="group" aria-label="Agent" className="flex w-full gap-2 overflow-x-auto pr-2 pb-0.5 scrollbar-none [&::-webkit-scrollbar]:hidden">
+          {AGENTS.map((agent) => (
             <button
               key={agent.id}
+              type="button"
+              title={agent.hint}
+              aria-pressed={selectedAgent === agent.id}
               onClick={() => setSelectedAgent(agent.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer ${selectedAgent === agent.id ? "bg-linear-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "bg-white/3 text-slate-400 border-white/6 hover:bg-white/7"}`}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${selectedAgent === agent.id ? "border-transparent bg-linear-to-r from-indigo-500 to-violet-600 text-white shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "border-white/6 bg-white/3 text-slate-400 hover:bg-white/7"}`}
             >
-              <agent.icon size={16} />
+              <agent.icon size={16} aria-hidden="true" />
               {agent.label}
             </button>
           ))}
         </div>
-        {isSending && (
-          <p role="status" className="animate-pulse text-xs text-indigo-300 motion-reduce:animate-none">
-            Working on it. Files and images can take a minute.
-          </p>
+
+        {files.length > 0 && (
+          <ul aria-label="Attached files" className="flex flex-wrap gap-2">
+            {files.map((file) => (
+              <li key={file.name} className="flex max-w-full items-center gap-2 rounded-lg border border-white/8 bg-white/5 py-1 pl-2.5 pr-1 text-xs text-slate-300">
+                <span className="truncate">{file.name}</span>
+                <span className="shrink-0 text-slate-500">{Math.max(1, Math.round(file.size / 1000))} KB</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => setFiles((current) => current.filter((item) => item.name !== file.name))}
+                  className="cursor-pointer rounded p-1 text-slate-500 transition-colors hover:bg-white/10 hover:text-slate-200"
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
+
         <textarea
-          className="w-full scrollbar-none [&::-webkit-scrollbar]:hidden disabled:opacity-50 bg-transparent text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed resize-none outline-none"
-          placeholder="Ask anything..."
+          ref={textareaRef}
+          aria-label="Message"
+          className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 scrollbar-none [&::-webkit-scrollbar]:hidden"
+          placeholder={listening ? "Listening…" : "Ask anything…  (Shift+Enter for a new line)"}
           rows={2}
+          maxLength={MAX_PROMPT_CHARS}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              sendMes();
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submit();
             }
           }}
         />
+
         <div className="flex items-center justify-between">
-          <button className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:scale-105 -ml-2 transition-all duration-150 bg-transparent cursor-pointer">
-            <Paperclip size={16} />
-          </button>
-          <div className="flex items-center gap-1">
-            <button className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:scale-105 transition-all duration-150 bg-transparent cursor-pointer">
-              <Mic size={16} />
-            </button>
+          <div className="-ml-2 flex items-center gap-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                addFiles([...event.target.files]);
+                event.target.value = "";
+              }}
+            />
             <button
-              className={`flex items-center justify-center p-2 rounded-lg text-sm font-medium text-white border border-transparent transition-opacity duration-150 ${!value.trim() || isSending ? "opacity-50 cursor-not-allowed" : "hover:opacity-90 cursor-pointer"} bg-linear-to-br from-indigo-500 to-violet-700`}
-              disabled={!value.trim() || isSending}
-              onClick={sendMes}
+              type="button"
+              aria-label="Attach files"
+              title="Attach text or code files"
+              onClick={() => fileInputRef.current.click()}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-all duration-150 hover:scale-105 hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
-              <Send size={16} />
+              <Paperclip size={16} />
             </button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {voiceSupported && (
+              <button
+                type="button"
+                aria-label={listening ? "Stop voice input" : "Start voice input"}
+                aria-pressed={listening}
+                title={listening ? "Stop voice input" : "Dictate"}
+                onClick={toggleVoice}
+                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-all duration-150 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${listening ? "animate-pulse bg-red-500/20 text-red-300 motion-reduce:animate-none" : "text-slate-500 hover:text-slate-300"}`}
+              >
+                {listening ? <MicOff size={16} /> : <Mic size={16} />}
+              </button>
+            )}
+            {isStreaming ? (
+              <button
+                type="button"
+                aria-label="Stop generating"
+                title="Stop generating (Esc)"
+                onClick={stop}
+                className="flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 p-2 text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                <Square size={16} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Send message"
+                disabled={!canSend}
+                onClick={submit}
+                className={`flex items-center justify-center rounded-lg border border-transparent bg-linear-to-br from-indigo-500 to-violet-700 p-2 text-sm font-medium text-white transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${canSend ? "cursor-pointer hover:opacity-90" : "cursor-not-allowed opacity-50"}`}
+              >
+                <Send size={16} />
+              </button>
+            )}
           </div>
         </div>
       </div>

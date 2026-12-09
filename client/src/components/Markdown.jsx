@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import CopyButton from "./CopyButton";
+import MermaidDiagram from "./MermaidDiagram";
 import "./highlight.css";
 
 const getText = (node) => {
@@ -20,6 +21,8 @@ function CodeBlock({ children }) {
   const className = codeEl?.props?.className || "";
   const language = /language-([\w-]+)/.exec(className)?.[1];
   const raw = getText(codeEl?.props?.children).replace(/\n$/, "");
+
+  if (language === "mermaid") return <MermaidDiagram code={raw} />;
 
   return (
     <div className="my-4 overflow-hidden rounded-xl border border-white/10 bg-[#0b0d12] shadow-sm">
@@ -116,7 +119,7 @@ const components = {
     />
   ),
 
-  pre: ({ node, children }) => <CodeBlock>{children}</CodeBlock>,
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   code: ({ node, className, children, ...props }) => (
     <code
       className={cx(
