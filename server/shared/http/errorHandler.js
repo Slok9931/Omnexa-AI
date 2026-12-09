@@ -27,6 +27,14 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
   if (error?.type === 'entity.too.large') {
     return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' };
   }
+  if (error?.name === 'MulterError') {
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+    return {
+      status: tooLarge ? 413 : 400,
+      code: tooLarge ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD',
+      message: tooLarge ? 'That file is too large.' : 'The upload could not be processed.',
+    };
+  }
   if (error?.name === 'CastError') {
     return { status: 400, code: 'INVALID_ID', message: 'Invalid identifier' };
   }

@@ -48,8 +48,11 @@ export const schemas = {
       .array(
         z.object({
           title: text(300).optional(),
-          url: z.string().url(),
+          // Web sources have a link; PDF sources have a page instead.
+          url: z.string().url().optional(),
           snippet: text(600).optional(),
+          page: z.number().int().positive().optional(),
+          documentId: z.string().max(64).optional(),
         }),
       )
       .max(20)
@@ -79,9 +82,9 @@ export const schemas = {
   }),
 };
 
-export const createApp = ({ config, logger, models, ready = {} }) => {
+export const createApp = ({ config, logger, models, onConversationDeleted, ready = {} }) => {
   const app = express();
-  const chat = createChatController(models);
+  const chat = createChatController({ ...models, onConversationDeleted, logger });
 
   const routes = express
     .Router()

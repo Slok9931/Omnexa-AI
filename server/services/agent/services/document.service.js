@@ -1,0 +1,67 @@
+import { AppError } from '../../../shared/errors.js';
+import { chunkPages, extractPdfPages } from '../rag/pdf.js';
+
+const NOT_CONFIGURED = () =>
+  new AppError(
+    503,
+    'PDF Q&A is not configured on this server (set GOOGLE_API_KEY and QDRANT_URL).',
+    {
+      code: 'RAG_NOT_CONFIGURED',
+    },
+  );
+
+/**
+ * PDF documents attached to a conversation: upload (parse, chunk, embed,
+ * store), list and delete. `store` is null when Qdrant or the embedding key is
+ * not configured; the feature then reports itself as disabled instead of
+ * breaking the rest of the app.
+ */
+export const createDocumentService = ({ store, chatClient, limits }) => {
+  const requireStore = () => {
+    if (!store) throw NOT_CONFIGURED();
+    return store;
+  };
+
+  return {
+    enabled: Boolean(store),
+    limits,
+
+    async upload({ userId, conversationId, file }) {
+      const documents = requireStore();
+      // Reading the conversation doubles as the ownership check (404 for foreign ids).
+      await chatClient.getMessages(userId, conversationId, { limit: 1 });
+
+      const existing = await documents.list({ userId, conversationId });
+      if (existing.length >= limits.maxDocuments) {
+        throw new AppError(
+          409,
+          `A conversation can hold up to ${limits.maxDocuments} PDFs. Remove one first.`,
+          {
+            code: 'TOO_MANY_DOCUMENTS',
+          },
+        );
+      }
+
+      const { pages, totalPages } = await extractPdfPages(file.buffer, {
+        maxPages: limits.maxPages,
+      });
+      const chunks = await chunkPages(pages);
+      return documents.ingest({
+        userId,
+        conversationId,
+        filename: file.originalname,
+        size: file.size,
+        totalPages,
+        chunks,
+      });
+    },
+
+    list: ({ userId, conversationId }) => (store ? store.list({ userId, conversationId }) : []),
+    count: ({ userId, conversationId }) => (store ? store.count({ userId, conversationId }) : 0),
+    search: (params) => requireStore().search(params),
+    remove: ({ userId, documentId }) => requireStore().removeDocument({ userId, documentId }),
+    removeConversation: ({ userId, conversationId }) =>
+      requireStore().removeConversation({ userId, conversationId }),
+    store: () => requireStore(),
+  };
+};

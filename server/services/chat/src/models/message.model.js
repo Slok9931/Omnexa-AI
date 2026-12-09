@@ -13,7 +13,7 @@ const artifactSchema = new mongoose.Schema(
 );
 
 const sourceSchema = new mongoose.Schema(
-  { title: String, url: String, snippet: String },
+  { title: String, url: String, snippet: String, page: Number, documentId: String },
   { _id: false },
 );
 

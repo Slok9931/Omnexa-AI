@@ -13,7 +13,7 @@ const FALLBACK_TITLE_CHARS = 40;
  *   prepare()  - ownership check, load history, persist the user message
  *   execute()  - run the agent graph, persist the assistant message
  */
-export const createTurnService = ({ graph, chatClient, authClient, logger }) => {
+export const createTurnService = ({ graph, chatClient, authClient, documents, logger }) => {
   const prepare = async ({ userId, body }) => {
     const { conversationId, regenerate, agent, attachments = [] } = body;
 
@@ -51,6 +51,13 @@ export const createTurnService = ({ graph, chatClient, authClient, logger }) => 
     }
 
     const preferences = await authClient.getPreferences(userId);
+    // Documents are optional: if the vector store hiccups, a normal chat must still work.
+    const hasDocuments = await Promise.resolve(documents?.count({ userId, conversationId }))
+      .then((count) => count > 0)
+      .catch((error) => {
+        logger?.warn({ err: error }, 'could not check for uploaded documents');
+        return false;
+      });
     return {
       userId,
       conversationId,
@@ -58,6 +65,7 @@ export const createTurnService = ({ graph, chatClient, authClient, logger }) => 
       prompt,
       attachments: turnAttachments,
       history,
+      hasDocuments,
       isFirstTurn: stored.length === 0 && !regenerate,
       instructions: preferences.customInstructions ?? '',
     };
@@ -73,13 +81,15 @@ export const createTurnService = ({ graph, chatClient, authClient, logger }) => 
           attachments: turn.attachments,
           messages: turn.history,
           conversationId: turn.conversationId,
+          userId: turn.userId,
+          hasDocuments: turn.hasDocuments,
           instructions: turn.instructions,
           agent: turn.agent,
         },
         // The signal is passed via `configurable` only. Handing it to LangGraph
         // itself would abort the whole run and discard the partial answer;
         // nodes observe it and return what they have so far instead.
-        { configurable: { emit, signal } },
+        { configurable: { emit, signal, documents } },
       );
     } catch (error) {
       if (signal?.aborted) return { aborted: true };

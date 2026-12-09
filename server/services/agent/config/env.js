@@ -15,6 +15,15 @@ export const loadConfig = (source = process.env) =>
       GROQ_FAST_MODEL: z.string().optional(),
       CODING_MODEL: z.string().default('deepseek/deepseek-chat'),
       CODING_MAX_TOKENS: positiveInt(6000),
+      // PDF Q&A (RAG). Optional: without both keys the feature reports itself as disabled.
+      GOOGLE_API_KEY: z.string().optional(),
+      EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
+      QDRANT_URL: z.string().url().optional(),
+      QDRANT_API_KEY: z.string().optional(),
+      QDRANT_COLLECTION: z.string().default('omnexa_documents'),
+      MAX_PDF_MB: positiveInt(15),
+      MAX_PDF_PAGES: positiveInt(300),
+      MAX_DOCUMENTS_PER_CONVERSATION: positiveInt(5),
     },
     { service: 'agent', source },
   );

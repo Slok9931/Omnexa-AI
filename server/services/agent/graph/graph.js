@@ -8,6 +8,7 @@ import { pdfAgent } from '../agents/pdf.agent.js';
 import { pptAgent } from '../agents/ppt.agent.js';
 import { imageAgent } from '../agents/image.agent.js';
 import { diagramAgent } from '../agents/diagram.agent.js';
+import { ragAgent } from '../agents/rag.agent.js';
 import { AGENT_IDS } from '../../../shared/agents.js';
 
 const nodes = {
@@ -18,6 +19,7 @@ const nodes = {
   ppt: pptAgent,
   image: imageAgent,
   diagram: diagramAgent,
+  rag: ragAgent,
 };
 
 /**

@@ -11,6 +11,9 @@ export const agentState = Annotation.Root({
   messages: Annotation(),
   instructions: Annotation(),
   conversationId: Annotation(),
+  userId: Annotation(),
+  /** True when this conversation has uploaded PDFs (lets the router pick the rag agent). */
+  hasDocuments: Annotation(),
   agent: Annotation(),
   aiResponse: Annotation(),
   searchResults: Annotation(),

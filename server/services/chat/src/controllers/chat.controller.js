@@ -11,7 +11,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * conversation that belongs to someone else is indistinguishable from one that
  * does not exist (404), so ids cannot be probed.
  */
-export const createChatController = ({ Conversation, Message }) => {
+export const createChatController = ({ Conversation, Message, onConversationDeleted, logger }) => {
   const findOwned = async (id, userId) => {
     const conversation = await Conversation.findOne({ _id: id, userId });
     if (!conversation) throw notFound('Conversation not found');
@@ -72,6 +72,13 @@ export const createChatController = ({ Conversation, Message }) => {
       await findOwned(id, req.userId);
       await Message.deleteMany({ conversationId: id });
       await Conversation.deleteOne({ _id: id, userId: req.userId });
+      // Best effort: related data (e.g. uploaded PDF vectors) is removed too, but a
+      // failure there must not turn a successful delete into an error.
+      await Promise.resolve(
+        onConversationDeleted?.({ userId: req.userId, conversationId: id }),
+      ).catch((error) =>
+        logger?.warn({ err: error, conversationId: id }, 'conversation cleanup hook failed'),
+      );
       res.json({ deleted: true, id });
     },
 

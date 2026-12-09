@@ -236,3 +236,70 @@ test('conversationToMarkdown renders sources, files and attachments', () => {
   assert.match(md, /\[Report\]\(https:\/\/x\.dev\/r\.pdf\)/);
   assert.equal(exportFileName('!!!'), 'conversation.md');
 });
+
+test('PDF-style sources (page, no url) are accepted; web sources still need a valid url', async () => {
+  const { _id } = await createConversation('alice');
+  const save = (sources) =>
+    as('alice')(
+      request(app)
+        .post('/save-message')
+        .send({ conversationId: _id, role: 'assistant', content: 'a', sources }),
+    );
+  const pdf = await save([
+    { title: 'report.pdf · p. 2', snippet: 'text', page: 2, documentId: 'doc-1' },
+  ]);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.body.sources[0].page, 2);
+  assert.equal((await save([{ title: 'x', url: 'not a url' }])).status, 400);
+  assert.equal((await save([{ title: 'x', page: 0 }])).status, 400);
+});
+
+test('conversation deletion notifies the cleanup hook with the owner, and survives hook failures', async () => {
+  const calls = [];
+  const withHook = (hook) =>
+    createApp({
+      config: { NODE_ENV: 'test' },
+      logger: silent,
+      models,
+      onConversationDeleted: hook,
+    });
+
+  const hooked = withHook(async (args) => calls.push(args));
+  const { _id } = (await as('alice')(request(hooked).get('/create-conversation'))).body;
+  const res = await as('alice')(request(hooked).post('/delete-conversation').send({ id: _id }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(calls, [{ userId: 'alice', conversationId: _id }]);
+
+  const failing = withHook(async () => {
+    throw new Error('agent is down');
+  });
+  const second = (await as('alice')(request(failing).get('/create-conversation'))).body;
+  const ok = await as('alice')(
+    request(failing).post('/delete-conversation').send({ id: second._id }),
+  );
+  assert.equal(ok.status, 200, 'a failed cleanup never fails the delete');
+
+  const other = (await as('alice')(request(hooked).get('/create-conversation'))).body;
+  await as('mallory')(request(hooked).post('/delete-conversation').send({ id: other._id }));
+  assert.equal(calls.length, 1, 'no cleanup is triggered for a delete that was refused');
+});
+
+test('the cleanup hook calls the agent service as the user, with the internal key', async () => {
+  const { createConversationDeletedHook } = await import('../agentNotifier.js');
+  const seen = [];
+  const hook = createConversationDeletedHook({
+    agentUrl: 'http://agent:8003',
+    internalKey: 'k'.repeat(20),
+    http: { delete: async (url, options) => seen.push({ url, ...options }) },
+  });
+  await hook({ userId: 'alice', conversationId: 'c1' });
+  assert.equal(seen[0].url, 'http://agent:8003/documents');
+  assert.deepEqual(seen[0].params, { conversationId: 'c1' });
+  assert.equal(seen[0].headers['x-user-id'], 'alice');
+  assert.equal(seen[0].headers['x-internal-key'], 'k'.repeat(20));
+  assert.equal(
+    createConversationDeletedHook({ agentUrl: undefined }),
+    undefined,
+    'disabled without an agent url',
+  );
+});

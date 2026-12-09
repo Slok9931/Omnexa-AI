@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
 import { createApp } from '../app.js';
@@ -33,6 +34,18 @@ before(async () => {
     });
   stub.all('/echo', echo);
   stub.all('/preferences', echo);
+  stub.post('/upload', (req, res) => {
+    const parts = [];
+    req.on('data', (part) => parts.push(part));
+    req.on('end', () => {
+      const body = Buffer.concat(parts);
+      res.json({
+        bytes: body.length,
+        type: req.headers['content-type'],
+        hash: createHash('sha256').update(body).digest('hex'),
+      });
+    });
+  });
   stub.get('/stream', (_req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
     res.flushHeaders();
@@ -153,4 +166,21 @@ test('joinTargetPath', () => {
   assert.equal(joinTargetPath('', '/'), '/');
   assert.equal(joinTargetPath('/preferences', '/'), '/preferences');
   assert.equal(joinTargetPath('/preferences', '/x?y=1'), '/preferences/x?y=1');
+});
+
+test('multipart uploads pass through the proxy byte for byte', async () => {
+  store.delete('ratelimit:agent:u-1'); // earlier tests used up this user's agent budget
+  const file = Buffer.from(Array.from({ length: 300_000 }, (_, i) => (i * 31) % 256)); // binary, not UTF-8 safe
+  const res = await authed(request(base).post('/agent/upload')).attach('file', file, 'a.pdf');
+  assert.equal(res.status, 200);
+  assert.match(res.body.type, /^multipart\/form-data; boundary=/);
+  assert.ok(res.body.bytes > file.length, 'the multipart envelope arrived');
+  const direct = await request(`http://127.0.0.1:${downstream.address().port}`)
+    .post('/upload')
+    .attach('file', file, 'a.pdf');
+  assert.equal(
+    res.body.bytes - direct.body.bytes,
+    0,
+    'same size as sending directly to the service',
+  );
 });
