@@ -2,17 +2,28 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { INTERNAL_KEY_HEADER, USER_ID_HEADER } from '../../shared/http/internalAuth.js';
 
 /**
+ * Express strips the mount path (`/chat`) before the proxy sees the URL, so
+ * `path` here is already relative (`/get-messages?x=1`, or `/` for the mount
+ * root). Prefix it with the downstream base path and avoid a trailing slash.
+ */
+export const joinTargetPath = (targetPath, path) => {
+  const [pathname, query] = path.split('?');
+  const joined = pathname === '/' ? targetPath || '/' : `${targetPath}${pathname}`;
+  return query === undefined ? joined : `${joined}?${query}`;
+};
+
+/**
  * Reverse proxy to one downstream service.
  *
  * Security: identity headers are stripped from the incoming request first, so
  * a browser can never spoof `X-User-Id`; they are then set from the verified
  * session. Responses are streamed (needed for Server-Sent Events).
  */
-export const createServiceProxy = ({ target, mountPath, targetPath = '', internalKey, logger }) =>
+export const createServiceProxy = ({ target, targetPath = '', internalKey, logger }) =>
   createProxyMiddleware({
     target,
     changeOrigin: true,
-    pathRewrite: { [`^${mountPath}`]: targetPath },
+    pathRewrite: (path) => joinTargetPath(targetPath, path),
     proxyTimeout: 5 * 60 * 1000,
     on: {
       proxyReq: (proxyReq, req) => {

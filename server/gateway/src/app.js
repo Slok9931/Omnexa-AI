@@ -16,14 +16,8 @@ import { healthRouter } from '../../shared/http/health.js';
 export const createApp = ({ config, redis, logger }) => {
   const app = express();
   const protect = createAuthMiddleware({ redis });
-  const proxyTo = (target, mountPath, targetPath = '') =>
-    createServiceProxy({
-      target,
-      mountPath,
-      targetPath,
-      internalKey: config.INTERNAL_API_KEY,
-      logger,
-    });
+  const proxyTo = (target, targetPath = '') =>
+    createServiceProxy({ target, targetPath, internalKey: config.INTERNAL_API_KEY, logger });
 
   const limit = (prefix, max, windowSeconds, keyFn) =>
     createRateLimiter({ redis, prefix, max, windowSeconds, keyFn, logger });
@@ -54,7 +48,7 @@ export const createApp = ({ config, redis, logger }) => {
       config.AUTH_RATE_LIMIT_WINDOW_SECONDS,
       (req) => req.ip,
     ),
-    proxyTo(config.AUTH_SERVICE_URL, '/auth'),
+    proxyTo(config.AUTH_SERVICE_URL),
   );
 
   // Private: everything below needs a valid session.
@@ -62,12 +56,8 @@ export const createApp = ({ config, redis, logger }) => {
     const { userId, ...profile } = req.user;
     res.json({ _id: userId, ...profile });
   });
-  app.use(
-    '/preferences',
-    protect,
-    proxyTo(config.AUTH_SERVICE_URL, '/preferences', '/preferences'),
-  );
-  app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL, '/chat'));
+  app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences'));
+  app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL));
   app.use(
     '/agent',
     protect,
@@ -77,7 +67,7 @@ export const createApp = ({ config, redis, logger }) => {
       config.AGENT_RATE_LIMIT_WINDOW_SECONDS,
       (req) => req.user.userId,
     ),
-    proxyTo(config.AGENT_SERVICE_URL, '/agent'),
+    proxyTo(config.AGENT_SERVICE_URL),
   );
 
   app.use(notFoundHandler);

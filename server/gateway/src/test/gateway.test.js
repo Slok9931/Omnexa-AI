@@ -4,6 +4,7 @@ import http from 'node:http';
 import express from 'express';
 import request from 'supertest';
 import { createApp } from '../app.js';
+import { joinTargetPath } from '../proxy.js';
 import { sessionKey } from '../../../shared/session.js';
 
 const silent = { error() {}, warn() {}, info() {}, debug() {} };
@@ -24,13 +25,14 @@ let base;
 
 before(async () => {
   const stub = express();
-  stub.all('/echo', (req, res) =>
+  const echo = (req, res) =>
     res.json({
       userId: req.get('x-user-id') ?? null,
       internal: req.get('x-internal-key') ?? null,
       url: req.url,
-    }),
-  );
+    });
+  stub.all('/echo', echo);
+  stub.all('/preferences', echo);
   stub.get('/stream', (_req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
     res.flushHeaders();
@@ -86,6 +88,15 @@ test('proxy sets identity headers and ignores spoofed ones', async () => {
   assert.equal(res.body.url, '/echo');
 });
 
+test('paths are rewritten correctly: mount root, subpaths and query strings', async () => {
+  const sub = await authed(request(base).get('/chat/echo?q=hello%20world&x=1'));
+  assert.equal(sub.body.url, '/echo?q=hello%20world&x=1');
+  const root = await authed(request(base).get('/preferences'));
+  assert.equal(root.body.url, '/preferences', 'mount root maps to the downstream base path');
+  const rootQuery = await authed(request(base).get('/preferences?a=1'));
+  assert.equal(rootQuery.body.url, '/preferences?a=1');
+});
+
 test('public auth route is proxied without identity', async () => {
   const res = await request(base).get('/auth/echo').set('X-User-Id', 'attacker');
   assert.equal(res.body.userId, null);
@@ -135,4 +146,11 @@ test('unavailable upstream becomes a clean 502', async () => {
 test('health endpoints respond', async () => {
   assert.equal((await request(base).get('/health')).body.status, 'ok');
   assert.equal((await request(base).get('/ready')).status, 200);
+});
+
+test('joinTargetPath', () => {
+  assert.equal(joinTargetPath('', '/login'), '/login');
+  assert.equal(joinTargetPath('', '/'), '/');
+  assert.equal(joinTargetPath('/preferences', '/'), '/preferences');
+  assert.equal(joinTargetPath('/preferences', '/x?y=1'), '/preferences/x?y=1');
 });
