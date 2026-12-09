@@ -1,0 +1,89 @@
+# Full stack: docker compose up --build
+# Requires a .env (see .env.example) and server/services/auth/serviceAccountKey.json
+name: omnexa
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    redis: { condition: service_healthy }
+    mongo: { condition: service_healthy }
+  environment: &common-env
+    NODE_ENV: production
+    REDIS_URL: redis://redis:6379
+    INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+
+  gateway:
+    <<: *service
+    build: { context: ./server, dockerfile: Dockerfile, args: { SERVICE: gateway } }
+    ports: ["8000:8000"]
+    environment:
+      <<: *common-env
+      PORT: 8000
+      CLIENT_URL: http://localhost:5173
+      AUTH_SERVICE_URL: http://auth:8001
+      CHAT_SERVICE_URL: http://chat:8002
+      AGENT_SERVICE_URL: http://agent:8003
+
+  auth:
+    <<: *service
+    build: { context: ./server, dockerfile: Dockerfile, args: { SERVICE: services/auth } }
+    environment:
+      <<: *common-env
+      PORT: 8001
+      MONGODB_URI: mongodb://mongo:27017/omnexa-auth
+    volumes:
+      - ./server/services/auth/serviceAccountKey.json:/app/services/auth/serviceAccountKey.json:ro
+
+  chat:
+    <<: *service
+    build: { context: ./server, dockerfile: Dockerfile, args: { SERVICE: services/chat } }
+    environment:
+      <<: *common-env
+      PORT: 8002
+      MONGODB_URI: mongodb://mongo:27017/omnexa-chat
+
+  agent:
+    <<: *service
+    build: { context: ./server, dockerfile: Dockerfile, args: { SERVICE: services/agent } }
+    environment:
+      <<: *common-env
+      PORT: 8003
+      CHAT_SERVICE_URL: http://chat:8002
+      AUTH_SERVICE_URL: http://auth:8001
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      TAVILY_API_KEY: ${TAVILY_API_KEY}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_SERVER_URL: http://localhost:8000
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY}
+    restart: unless-stopped
+    ports: ["5173:80"]
+    depends_on: [gateway]
+
+volumes:
+  mongo-data:

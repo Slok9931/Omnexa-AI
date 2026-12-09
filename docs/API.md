@@ -1,0 +1,71 @@
+# API reference
+
+All routes are served by the gateway (`http://localhost:8000`). Except `/auth/*` and `/health`, they require the `sessionId` cookie set at sign-in; otherwise they answer `401`. Send `credentials: "include"` from browsers.
+
+Errors share one shape: `{ "message": "...", "code": "...", "requestId": "...", "details"?: [...] }`.
+Common codes: `VALIDATION_FAILED` (400), `UNAUTHORIZED` (401), `RATE_LIMITED` (429, with `Retry-After`), `ROUTE_NOT_FOUND`/`NOT_FOUND` (404).
+
+## Auth
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| POST | `/auth/login` | `{ token }` Firebase ID token | Sets the session cookie, returns `{ user }`. Limited per IP |
+| GET | `/auth/logout` | | Deletes the session |
+| GET | `/me` | | `{ _id, name, email, avatar }` |
+| GET | `/preferences` | | `{ customInstructions, defaultAgent }` |
+| PUT | `/preferences` | any of `customInstructions` (≤1500 chars), `defaultAgent` | `defaultAgent` ∈ `auto, chat, search, coding, diagram, pdf, ppt, image` |
+
+## Chat
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/chat/create-conversation` | | the new conversation |
+| GET | `/chat/get-conversations?q=` | optional search text (titles and messages) | conversations, pinned first |
+| POST | `/chat/update-conversation` | `{ id, title? , pinned? }` | updated conversation |
+| POST | `/chat/delete-conversation` | `{ id }` | `{ deleted: true }` (messages are deleted too) |
+| POST | `/chat/get-messages` | `{ conversationId, limit? }` | messages, oldest first (latest `limit`, default 200) |
+| POST | `/chat/delete-message` | `{ conversationId, messageId }` | `{ deleted: true }` |
+| POST | `/chat/message-feedback` | `{ conversationId, messageId, feedback: "up" \| "down" \| null }` | `{ id, feedback }` |
+| GET | `/chat/export-conversation?id=` | | Markdown attachment |
+
+## Agent
+
+Limited to 40 requests per 10 minutes per user by default.
+
+Request body for both endpoints:
+
+```json
+{
+  "conversationId": "<24-hex id>",
+  "prompt": "string (required unless regenerate)",
+  "agent": "auto | chat | search | coding | diagram | pdf | ppt | image",
+  "regenerate": false,
+  "attachments": [{ "name": "notes.md", "content": "…" }]
+}
+```
+
+Up to 5 attachments, 100,000 characters each (200,000 total). With `regenerate: true` the last reply is deleted and the last user message is answered again.
+
+### `POST /agent/chat`
+
+Waits for the full answer: `{ answer, images, artifacts, sources, message }`.
+
+### `POST /agent/chat/stream` (Server-Sent Events)
+
+Failures before streaming starts (unknown conversation, validation, rate limit) are ordinary JSON errors. Once streaming starts, events are:
+
+| Event | Data | |
+| --- | --- | --- |
+| `meta` | `{ agent }` | The agent chosen |
+| `status` | `{ message }` | Progress text ("Searching the web…") |
+| `sources` | `{ sources: [{ title, url, snippet }] }` | Search citations |
+| `token` | `{ text }` | A piece of the answer |
+| `done` | `{ message }` | The saved assistant message (with `_id`, `artifacts`, `images`) |
+| `title` | `{ title }` | Generated title, after the first exchange only |
+| `error` | `{ message, code, status }` | Terminal; the stream then closes |
+
+Closing the connection aborts generation; the partial answer is saved.
+
+## Health
+
+`GET /health` (liveness) and `GET /ready` (dependency probes) exist on the gateway and on every service.
