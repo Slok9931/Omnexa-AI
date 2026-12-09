@@ -280,12 +280,16 @@ function Artifact() {
   const showPreview = view === "preview" && hasPreview;
   const isMultiFile = files.length > 1;
 
+  // Reset the panel whenever a different artifact (or file) is opened. Keyed on
+  // files.length rather than the array so streaming re-renders do not reset it.
+  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   useEffect(() => {
     const requested = files.some((file) => file.name === activeArtifactFileName);
     setActiveFileName(requested ? activeArtifactFileName : firstFileName);
     setCollapsed(!hasArtifactContent);
     setView(!requested && hasPreview ? "preview" : "code");
   }, [artifact?.id, firstFileName, files.length, activeArtifactFileName, artifactOpenRequest, hasPreview, hasArtifactContent]);
+  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
   const downloadFile = () => {
     if (!activeFile) return;
@@ -302,7 +306,7 @@ function Artifact() {
 
   const handleTabKeyDown = (event) => {
     const current = files.findIndex((file) => file.name === activeFile?.name);
-    let next = current;
+    let next;
     if (event.key === "ArrowRight") next = (current + 1) % files.length;
     else if (event.key === "ArrowLeft") next = (current - 1 + files.length) % files.length;
     else if (event.key === "Home") next = 0;

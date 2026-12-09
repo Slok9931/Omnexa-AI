@@ -154,6 +154,8 @@ export const getAttachmentUrl = (url, title, format) => {
   const extension = String(format || "pdf").replace(/^\./, "").toLowerCase();
   const safeTitle = String(title || "document")
     .replace(new RegExp(`\\.${extension}$`, "i"), "")
+    // Control characters are illegal in file names, so they are stripped on purpose.
+    // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim() || "document";

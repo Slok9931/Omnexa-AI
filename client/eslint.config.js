@@ -13,6 +13,10 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    rules: {
+      // `{ node, ...props }` in react-markdown component maps drops `node` on purpose.
+      'no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^[A-Z_]', caughtErrors: 'none' }],
+    },
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
