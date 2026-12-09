@@ -14,12 +14,17 @@ const messageSlice = createSlice({
     activeArtifactFileName: null,
     artifactOpenRequest: 0,
     localRevision: 0,
+    /** Which conversation `messages` currently belongs to (null = none loaded). */
+    loadedFor: null,
     /** Live state of the assistant reply that is currently being generated. */
     stream: idleStream,
   },
   reducers: {
     setMessages: (state, action) => {
       state.messages = action.payload;
+    },
+    setLoadedFor: (state, action) => {
+      state.loadedFor = action.payload;
     },
     addMessage: (state, action) => {
       state.messages.push(action.payload);
@@ -89,6 +94,7 @@ const messageSlice = createSlice({
 
 export const {
   setMessages,
+  setLoadedFor,
   addMessage,
   updateMessage,
   removeMessage,
