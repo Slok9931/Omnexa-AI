@@ -4,6 +4,8 @@ import ChatNav from "./ChatNav";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import { getMessages } from "../features/messages";
+import { listDocuments } from "../features/documents";
+import { resetDocuments, setDocuments } from "../redux/documentSlice";
 import { stopStreaming } from "../hooks/useChatStream";
 import { endStream, openArtifact, setArtifacts, setLoadedFor, setMessages } from "../redux/messageSlice";
 import { pushToast } from "../redux/uiSlice";
@@ -24,6 +26,7 @@ function Chat() {
     dispatch(setMessages([]));
     dispatch(setArtifacts([]));
     dispatch(setLoadedFor(null));
+    dispatch(resetDocuments());
     if (!selectedConversationId) return undefined;
 
     let cancelled = false;
@@ -37,6 +40,11 @@ function Chat() {
         if (artifacts.length > 0) dispatch(openArtifact(artifacts.at(-1).id));
       })
       .catch((error) => !cancelled && dispatch(pushToast({ type: "error", message: toApiError(error).message })));
+
+    // PDFs are optional extras: if listing fails the chat itself still works.
+    listDocuments(selectedConversationId)
+      .then((data) => !cancelled && dispatch(setDocuments(data)))
+      .catch(() => {});
 
     return () => {
       cancelled = true;

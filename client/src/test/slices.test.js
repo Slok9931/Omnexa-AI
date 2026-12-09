@@ -96,3 +96,18 @@ describe("uiSlice and userSlice", () => {
     expect(store.getState().user.preferences.defaultAgent).toBe("auto");
   });
 });
+
+describe("documentSlice", () => {
+  it("tracks the PDFs of the open conversation and the one being indexed", async () => {
+    const { addDocument, removeDocument, resetDocuments, setDocuments, setUploading } = await import("../redux/documentSlice");
+    const store = createStore();
+    store.dispatch(setDocuments({ documents: [{ id: "1", filename: "a.pdf", pages: 3 }], limits: { maxMb: 15, maxDocuments: 5 } }));
+    store.dispatch(addDocument({ id: "2", filename: "b.pdf", pages: 1 }));
+    store.dispatch(setUploading({ name: "c.pdf" }));
+    expect(store.getState().document).toMatchObject({ uploading: { name: "c.pdf" }, limits: { maxMb: 15 } });
+    store.dispatch(removeDocument("1"));
+    expect(store.getState().document.items.map((d) => d.id)).toEqual(["2"]);
+    store.dispatch(resetDocuments());
+    expect(store.getState().document).toMatchObject({ items: [], uploading: null });
+  });
+});

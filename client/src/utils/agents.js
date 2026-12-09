@@ -1,4 +1,4 @@
-import { Code2, FileText, Globe, ImageIcon, MessageSquare, Presentation, Workflow, Zap } from "lucide-react";
+import { Code2, FileSearch, FileText, Globe, ImageIcon, MessageSquare, Presentation, Workflow, Zap } from "lucide-react";
 
 /** Single source of truth for the agents offered in the UI (mirrors the server's list). */
 export const AGENTS = [
@@ -7,6 +7,7 @@ export const AGENTS = [
   { id: "coding", label: "Coding", icon: Code2, hint: "Write, debug and build projects" },
   { id: "search", label: "Search", icon: Globe, hint: "Answers from the live web, with sources" },
   { id: "diagram", label: "Diagram", icon: Workflow, hint: "Flowcharts, sequence and ER diagrams" },
+  { id: "rag", label: "PDF Q&A", icon: FileSearch, hint: "Ask questions about PDFs you upload, with page citations" },
   { id: "pdf", label: "PDF", icon: FileText, hint: "Generate a formatted PDF document" },
   { id: "ppt", label: "PPT", icon: Presentation, hint: "Generate a PowerPoint deck" },
   { id: "image", label: "Image", icon: ImageIcon, hint: "Generate an image" },

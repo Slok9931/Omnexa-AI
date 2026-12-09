@@ -3,6 +3,7 @@ import userReducer from "./userSlice";
 import conversationReducer from "./conversationSlice";
 import messageReducer from "./messageSlice";
 import uiReducer from "./uiSlice";
+import documentReducer from "./documentSlice";
 
 export const createStore = () =>
   configureStore({
@@ -11,6 +12,7 @@ export const createStore = () =>
       conversation: conversationReducer,
       message: messageReducer,
       ui: uiReducer,
+      document: documentReducer,
     },
   });
 

@@ -11,6 +11,8 @@ export const ATTACHMENT_ACCEPT = [
   ...Array.from(TEXT_EXTENSIONS, (extension) => `.${extension}`),
   "text/*",
   "application/json",
+  ".pdf",
+  "application/pdf",
 ].join(",");
 
 const extensionOf = (name = "") => name.split(".").pop().toLowerCase();
@@ -45,4 +47,17 @@ export const readAttachment = async (file) => {
   const content = await file.text();
   if (content.includes("\u0000")) return null;
   return { name: file.name, size: file.size, content };
+};
+
+/** PDFs are not read in the browser: they are uploaded for indexing (PDF Q&A). */
+export const isPdfFile = (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+
+export const DEFAULT_PDF_LIMIT_MB = 15;
+
+/** A message for a PDF that cannot be uploaded, or null if it looks fine. */
+export const pdfProblem = (file, { maxMb = DEFAULT_PDF_LIMIT_MB, maxDocuments, current = 0 } = {}) => {
+  if (file.size > maxMb * 1024 * 1024) return `${file.name}: larger than ${maxMb} MB`;
+  if (file.size === 0) return `${file.name}: the file is empty`;
+  if (maxDocuments && current >= maxDocuments) return `A conversation can hold up to ${maxDocuments} PDFs`;
+  return null;
 };

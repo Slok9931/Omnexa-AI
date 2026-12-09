@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import DocumentChips from "./DocumentChips";
 import { useChatStream } from "../hooks/useChatStream";
+import { useDocuments } from "../hooks/useDocuments";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { pushToast } from "../redux/uiSlice";
 import { AGENTS } from "../utils/agents";
-import { ATTACHMENT_ACCEPT, readAttachment, validateFiles } from "../utils/attachments";
+import { ATTACHMENT_ACCEPT, isPdfFile, readAttachment, validateFiles } from "../utils/attachments";
 
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_TEXTAREA_PX = 200;
@@ -13,6 +15,7 @@ const MAX_TEXTAREA_PX = 200;
 function ChatInput() {
   const dispatch = useDispatch();
   const { send, stop } = useChatStream();
+  const { upload: uploadPdf } = useDocuments();
   const { selectedConversation } = useSelector((state) => state.conversation);
   const { stream } = useSelector((state) => state.message);
   const { defaultAgent } = useSelector((state) => state.user.preferences);
@@ -46,14 +49,25 @@ function ChatInput() {
     onError: (message) => dispatch(pushToast({ type: "error", message })),
   });
 
-  const addFiles = async (incoming) => {
-    const { accepted, rejected } = validateFiles(files, incoming);
-    rejected.forEach(({ name, reason }) => dispatch(pushToast({ type: "error", message: `${name}: ${reason}` })));
+  const addFiles = async (picked) => {
+    // PDFs are indexed on the server for PDF Q&A; everything else is read as text context.
+    const pdfs = picked.filter(isPdfFile);
+    const incoming = picked.filter((file) => !isPdfFile(file));
 
-    const read = await Promise.all(accepted.map(readAttachment));
-    const attachments = read.filter(Boolean);
-    if (attachments.length < accepted.length) dispatch(pushToast({ type: "error", message: "Binary files cannot be attached." }));
-    setFiles((current) => [...current, ...attachments]);
+    if (incoming.length) {
+      const { accepted, rejected } = validateFiles(files, incoming);
+      rejected.forEach(({ name, reason }) => dispatch(pushToast({ type: "error", message: `${name}: ${reason}` })));
+
+      const read = await Promise.all(accepted.map(readAttachment));
+      const attachments = read.filter(Boolean);
+      if (attachments.length < accepted.length) dispatch(pushToast({ type: "error", message: "Binary files cannot be attached." }));
+      setFiles((current) => [...current, ...attachments]);
+    }
+
+    for (const pdf of pdfs) {
+      // One at a time: each upload creates the conversation if needed and reports its own result.
+      if (await uploadPdf(pdf)) setSelectedAgent("rag");
+    }
   };
 
   const submit = async () => {
@@ -105,6 +119,8 @@ function ChatInput() {
           ))}
         </div>
 
+        <DocumentChips />
+
         {files.length > 0 && (
           <ul aria-label="Attached files" className="flex flex-wrap gap-2">
             {files.map((file) => (
@@ -128,7 +144,7 @@ function ChatInput() {
           ref={textareaRef}
           aria-label="Message"
           className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 scrollbar-none [&::-webkit-scrollbar]:hidden"
-          placeholder={listening ? "Listening…" : "Ask anything…  (Shift+Enter for a new line)"}
+          placeholder={listening ? "Listening…" : selectedAgent === "rag" ? "Ask a question about your PDF…" : "Ask anything…  (Shift+Enter for a new line)"}
           rows={2}
           maxLength={MAX_PROMPT_CHARS}
           value={value}
@@ -156,8 +172,8 @@ function ChatInput() {
             />
             <button
               type="button"
-              aria-label="Attach files"
-              title="Attach text or code files"
+              aria-label="Attach files or a PDF"
+              title="Attach a PDF to chat with it, or text and code files"
               onClick={() => fileInputRef.current.click()}
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-all duration-150 hover:scale-105 hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >

@@ -151,25 +151,37 @@ export function useChatStream() {
     [dispatch, store],
   );
 
+  /**
+   * Returns the open conversation, creating one first when the user has not
+   * started any yet (sending a message or uploading a PDF both need one).
+   * Resolves to null, after showing a toast, if creation fails.
+   */
+  const ensureConversation = useCallback(async () => {
+    const existing = store.getState().conversation.selectedConversation;
+    if (existing?._id) return existing;
+
+    let conversation;
+    try {
+      conversation = await createConversation();
+    } catch (error) {
+      dispatch(pushToast({ type: "error", message: toApiError(error).message }));
+      return null;
+    }
+    // Mark the new conversation as loaded so selecting it does not trigger a reload.
+    dispatch(setMessages([]));
+    dispatch(setArtifacts([]));
+    dispatch(setLoadedFor(conversation._id));
+    dispatch(addConversation(conversation));
+    dispatch(setSelectedConversation(conversation));
+    return conversation;
+  }, [dispatch, store]);
+
   const send = useCallback(
     async ({ prompt, agent = "auto", attachments = [] }) => {
       if (store.getState().message.stream.active) return false;
 
-      let conversation = store.getState().conversation.selectedConversation;
-      if (!conversation?._id) {
-        try {
-          conversation = await createConversation();
-        } catch (error) {
-          dispatch(pushToast({ type: "error", message: toApiError(error).message }));
-          return false;
-        }
-        // Mark the new conversation as loaded so selecting it does not trigger a reload.
-        dispatch(setMessages([]));
-        dispatch(setArtifacts([]));
-        dispatch(setLoadedFor(conversation._id));
-        dispatch(addConversation(conversation));
-        dispatch(setSelectedConversation(conversation));
-      }
+      const conversation = await ensureConversation();
+      if (!conversation) return false;
 
       const userMessageId = localId();
       dispatch(
@@ -187,7 +199,7 @@ export function useChatStream() {
       });
       return true;
     },
-    [dispatch, run, store],
+    [ensureConversation, run, store, dispatch],
   );
 
   const regenerate = useCallback(async () => {
@@ -221,5 +233,5 @@ export function useChatStream() {
     }
   }, [dispatch, run, send, store]);
 
-  return { send, regenerate, retry, stop: stopStreaming };
+  return { send, regenerate, retry, ensureConversation, stop: stopStreaming };
 }

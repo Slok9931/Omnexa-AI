@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSSEParser } from "../utils/sse.js";
 import { ApiError, toApiError } from "../utils/apiError.js";
 import { groupConversations, sortConversations } from "../utils/groupConversations.js";
-import { ATTACHMENT_ACCEPT, MAX_FILES, validateFiles } from "../utils/attachments.js";
+import { ATTACHMENT_ACCEPT, MAX_FILES, isPdfFile, pdfProblem, validateFiles } from "../utils/attachments.js";
 
 describe("createSSEParser", () => {
   const collect = (chunks) => {
@@ -118,5 +118,22 @@ describe("validateFiles", () => {
     expect(acceptedTypes).toContain(".py");
     expect(acceptedTypes).toContain("text/*");
     expect(acceptedTypes).not.toContain(".png");
+  });
+});
+
+describe("PDF helpers", () => {
+  it("recognises PDFs by type or extension", () => {
+    expect(isPdfFile({ name: "a.pdf", type: "application/pdf" })).toBe(true);
+    expect(isPdfFile({ name: "REPORT.PDF", type: "" })).toBe(true);
+    expect(isPdfFile({ name: "notes.txt", type: "text/plain" })).toBe(false);
+  });
+
+  it("explains why a PDF cannot be uploaded", () => {
+    const mb = 1024 * 1024;
+    expect(pdfProblem({ name: "a.pdf", size: 1 * mb })).toBeNull();
+    expect(pdfProblem({ name: "big.pdf", size: 20 * mb })).toMatch(/larger than 15 MB/);
+    expect(pdfProblem({ name: "big.pdf", size: 3 * mb }, { maxMb: 2 })).toMatch(/larger than 2 MB/);
+    expect(pdfProblem({ name: "e.pdf", size: 0 })).toMatch(/empty/);
+    expect(pdfProblem({ name: "a.pdf", size: mb }, { maxDocuments: 2, current: 2 })).toMatch(/up to 2 PDFs/);
   });
 });
