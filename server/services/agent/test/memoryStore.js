@@ -4,7 +4,7 @@ import { fakeEmbeddings } from './fakeEmbeddings.js';
 const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
 
 /**
- * In-memory stand-in for the Qdrant document store with identical semantics
+ * In-memory stand-in for the document store with identical semantics
  * (per-user filters, one summary per document, reading-order chunk fetches).
  * Kept honest by running the same contract tests against both implementations.
  */

@@ -68,7 +68,7 @@ Closing the connection aborts generation; the partial answer is saved.
 
 ## Documents (PDF Q&A)
 
-PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY` and `QDRANT_URL` on the agent service; otherwise uploads answer `503 RAG_NOT_CONFIGURED` and listing returns `enabled: false`.
+PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY`, `MONGODB_URI`, and the MongoDB Atlas Vector Search index configured in `server/services/agent/rag/atlas-vector-index.json`; otherwise uploads answer `503 RAG_NOT_CONFIGURED` and listing returns `enabled: false`.
 
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |

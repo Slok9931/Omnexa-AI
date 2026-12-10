@@ -18,9 +18,10 @@ export const loadConfig = (source = process.env) =>
       // PDF Q&A (RAG). Optional: without both keys the feature reports itself as disabled.
       GOOGLE_API_KEY: z.string().optional(),
       EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
-      QDRANT_URL: z.string().url().optional(),
-      QDRANT_API_KEY: z.string().optional(),
-      QDRANT_COLLECTION: z.string().default('omnexa_documents'),
+      MONGODB_URI: z.string().optional(),
+      MONGODB_DATABASE: z.string().default('omnexa-rag'),
+      MONGODB_COLLECTION: z.string().default('documents'),
+      MONGODB_VECTOR_INDEX: z.string().default('omnexa_documents_vector'),
       MAX_PDF_MB: positiveInt(15),
       MAX_PDF_PAGES: positiveInt(300),
       MAX_DOCUMENTS_PER_CONVERSATION: positiveInt(5),

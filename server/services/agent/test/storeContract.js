@@ -20,9 +20,8 @@ const ingestSample = (store, overrides = {}) =>
   });
 
 /**
- * Behaviour every document store must have. Runs against the in-memory fake
- * (always) and against a real Qdrant (when QDRANT_URL is set), so the fake
- * cannot drift from the real thing.
+ * Behavior every document store must have. Runs against the in-memory store
+ * and the MongoDB adapter, so both implementations stay aligned.
  *
  * @param {string} label
  * @param {() => Promise<object>} makeStore  returns a fresh, empty store

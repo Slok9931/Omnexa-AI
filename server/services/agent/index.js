@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { loadConfig } from './config/env.js';
 import { createApp } from './app.js';
 import { graph } from './graph/graph.js';
@@ -17,24 +18,35 @@ const chatClient = createChatClient({
   internalKey: config.INTERNAL_API_KEY,
 });
 
-// PDF Q&A needs both an embedding key and a Qdrant server; without them the
-// feature reports itself as disabled and everything else keeps working.
-const ragConfigured = Boolean(config.GOOGLE_API_KEY && config.QDRANT_URL);
-if (!ragConfigured) logger.warn('PDF Q&A disabled: set GOOGLE_API_KEY and QDRANT_URL to enable it');
+// PDF Q&A is optional; a MongoDB connection or index failure leaves other agents available.
+let mongoConnection = null;
+let documentStore = null;
+if (config.GOOGLE_API_KEY && config.MONGODB_URI) {
+  try {
+    mongoConnection = mongoose.createConnection(config.MONGODB_URI, {
+      dbName: config.MONGODB_DATABASE,
+    });
+    await mongoConnection.asPromise();
+    documentStore = createDocumentStore({
+      embeddings: createGeminiEmbeddings({
+        apiKey: config.GOOGLE_API_KEY,
+        model: config.EMBEDDING_MODEL,
+      }),
+      collection: mongoConnection.db.collection(config.MONGODB_COLLECTION),
+      vectorIndex: config.MONGODB_VECTOR_INDEX,
+    });
+  } catch (error) {
+    logger.warn({ err: error }, 'PDF Q&A disabled: MongoDB connection failed');
+    await mongoConnection?.close().catch(() => {});
+    mongoConnection = null;
+  }
+} else {
+  logger.warn('PDF Q&A disabled: set GOOGLE_API_KEY and MONGODB_URI to enable it');
+}
 
 const documents = createDocumentService({
   chatClient,
-  store: ragConfigured
-    ? createDocumentStore({
-        embeddings: createGeminiEmbeddings({
-          apiKey: config.GOOGLE_API_KEY,
-          model: config.EMBEDDING_MODEL,
-        }),
-        url: config.QDRANT_URL,
-        apiKey: config.QDRANT_API_KEY,
-        collection: config.QDRANT_COLLECTION,
-      })
-    : null,
+  store: documentStore,
   limits: {
     maxMb: config.MAX_PDF_MB,
     maxPages: config.MAX_PDF_PAGES,
@@ -58,4 +70,4 @@ const server = app.listen(config.PORT, () =>
   logger.info(`Agent service is running on port ${config.PORT}`),
 );
 
-registerGracefulShutdown(server, logger);
+registerGracefulShutdown(server, logger, [() => mongoConnection?.close()]);

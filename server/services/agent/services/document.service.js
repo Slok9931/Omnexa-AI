@@ -4,7 +4,7 @@ import { chunkPages, extractPdfPages } from '../rag/pdf.js';
 const NOT_CONFIGURED = () =>
   new AppError(
     503,
-    'PDF Q&A is not configured on this server (set GOOGLE_API_KEY and QDRANT_URL).',
+    'PDF Q&A is not configured on this server (set GOOGLE_API_KEY and MONGODB_URI).',
     {
       code: 'RAG_NOT_CONFIGURED',
     },
@@ -12,7 +12,7 @@ const NOT_CONFIGURED = () =>
 
 /**
  * PDF documents attached to a conversation: upload (parse, chunk, embed,
- * store), list and delete. `store` is null when Qdrant or the embedding key is
+ * store), list and delete. `store` is null when MongoDB or the embedding key is
  * not configured; the feature then reports itself as disabled instead of
  * breaking the rest of the app.
  */

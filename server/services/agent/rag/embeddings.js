@@ -10,7 +10,7 @@ import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
  * vector store expects.
  */
 export const createGeminiEmbeddings = ({ apiKey, model = 'gemini-embedding-001' }) => {
-  const common = { apiKey, model, maxRetries: 5, maxConcurrency: 2 };
+  const common = { apiKey, model, outputDimensionality: 3072, maxRetries: 5, maxConcurrency: 2 };
   const documents = new GoogleGenerativeAIEmbeddings({ ...common, taskType: 'RETRIEVAL_DOCUMENT' });
   const queries = new GoogleGenerativeAIEmbeddings({ ...common, taskType: 'RETRIEVAL_QUERY' });
 

@@ -1,29 +1,77 @@
-import { after } from 'node:test';
-import { randomUUID } from 'node:crypto';
-import { QdrantClient } from '@qdrant/js-client-rest';
 import { createDocumentStore } from '../rag/documentStore.js';
 import { fakeEmbeddings } from './fakeEmbeddings.js';
 import { createMemoryStore } from './memoryStore.js';
 import { runStoreContract } from './storeContract.js';
 
-// The same contract runs against the in-memory fake and, when available, a real Qdrant:
-//   docker run -p 6333:6333 qdrant/qdrant   then   QDRANT_URL=http://localhost:6333 npm test
-const QDRANT_URL = process.env.QDRANT_URL;
-const client = QDRANT_URL ? new QdrantClient({ url: QDRANT_URL }) : null;
-const created = [];
+const dot = (left, right) => left.reduce((sum, value, index) => sum + value * right[index], 0);
+
+const matches = (document, filter) =>
+  Object.entries(filter).every(([key, value]) => {
+    if (value && typeof value === 'object' && '$in' in value)
+      return value.$in.includes(document[key]);
+    return document[key] === value;
+  });
+
+const createMongoCollection = () => {
+  const documents = [];
+  return {
+    async insertMany(records) {
+      documents.push(...records);
+    },
+    find(filter, { projection } = {}) {
+      let found = documents.filter((document) => matches(document, filter));
+      const cursor = {
+        sort(fields) {
+          const [[field, direction]] = Object.entries(fields);
+          found = found.sort((left, right) => direction * (left[field] > right[field] ? 1 : -1));
+          return cursor;
+        },
+        async toArray() {
+          return found.map((document) =>
+            projection
+              ? Object.fromEntries(
+                  Object.keys(projection)
+                    .filter((key) => projection[key])
+                    .map((key) => [key, document[key]]),
+                )
+              : { ...document },
+          );
+        },
+      };
+      return cursor;
+    },
+    async countDocuments(filter) {
+      return documents.filter((document) => matches(document, filter)).length;
+    },
+    aggregate(pipeline) {
+      const { filter, queryVector, limit } = pipeline[0].$vectorSearch;
+      const projection = pipeline[1].$project;
+      const found = documents
+        .filter((document) => matches(document, filter))
+        .map((document) => ({ document, score: dot(queryVector, document.embedding) }))
+        .sort((left, right) => right.score - left.score)
+        .slice(0, limit)
+        .map(({ document, score }) =>
+          Object.fromEntries(
+            Object.entries(projection)
+              .filter(([key, include]) => include === 1 && key !== '_id')
+              .map(([key]) => [key, document[key]])
+              .concat([['score', score]]),
+          ),
+        );
+      return { toArray: async () => found };
+    },
+    async deleteMany(filter) {
+      const remaining = documents.filter((document) => !matches(document, filter));
+      const deletedCount = documents.length - remaining.length;
+      documents.splice(0, documents.length, ...remaining);
+      return { deletedCount };
+    },
+  };
+};
 
 runStoreContract('memory store', async () => createMemoryStore());
 
-runStoreContract(
-  'qdrant store',
-  async () => {
-    const collection = `test_${randomUUID().slice(0, 8)}`;
-    created.push(collection);
-    return createDocumentStore({ embeddings: fakeEmbeddings, collection, client });
-  },
-  { skip: QDRANT_URL ? false : 'QDRANT_URL is not set' },
+runStoreContract('MongoDB store adapter', async () =>
+  createDocumentStore({ embeddings: fakeEmbeddings, collection: createMongoCollection() }),
 );
-
-after(async () => {
-  await Promise.all(created.map((name) => client.deleteCollection(name).catch(() => {})));
-});

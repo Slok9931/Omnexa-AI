@@ -20,7 +20,7 @@ An AI workspace where one chat box routes your request to the right specialist a
 | Image | Generates an image from a prompt |
 
 **PDF Q&A (RAG)**
-- Upload via the paperclip or drag and drop. Each PDF is read page by page, split into overlapping chunks (1000 characters, 200 overlap), embedded with Gemini (`gemini-embedding-001`) and stored in Qdrant
+- Upload via the paperclip or drag and drop. Each PDF is read page by page, split into overlapping chunks (1000 characters, 200 overlap), embedded with Gemini (`gemini-embedding-001`) and stored in MongoDB Atlas Vector Search
 - Specific questions use similarity search; "summarise this" style questions sample the whole document instead, since similarity search cannot answer those
 - Follow-up questions are rewritten into standalone search queries first
 - Every read and delete is filtered by user and conversation; deleting a conversation also deletes its vectors
@@ -56,9 +56,9 @@ flowchart LR
   GW -->|"/auth /preferences"| Auth["Auth :8001"]
   GW -->|"/chat"| Chat["Chat :8002"]
   GW -->|"/agent"| Agent["Agent :8003<br/>LangGraph"]
-  Agent -->|"vectors"| Qdrant[("Qdrant")]
   Auth --> Mongo[("MongoDB")]
   Chat --> Mongo
+  Agent -->|"PDF vectors"| Mongo
   GW --> Redis[("Redis<br/>sessions, limits")]
   Auth --> Redis
   Agent -->|"history, messages"| Chat
@@ -75,13 +75,14 @@ Services trust each other through `INTERNAL_API_KEY` (required in production). `
 
 ## Getting started
 
-Requires Node 22, MongoDB, Redis, a Firebase project (Google sign-in) and API keys for the providers you want to use. PDF Q&A additionally needs a Qdrant server (`docker run -p 6333:6333 qdrant/qdrant`) and a Gemini API key; without them that one feature reports itself as disabled and everything else works.
+Requires Node 22, MongoDB, Redis, a Firebase project (Google sign-in) and API keys for the providers you want to use. PDF Q&A additionally needs a MongoDB Atlas cluster with a Vector Search index and a Gemini API key; without them that one feature reports itself as disabled and everything else works. The local MongoDB container is used for chat/auth data; Atlas Vector Search is configured separately for RAG.
 
 ```bash
 # 1. Backend (npm workspaces: one install for all services)
 cd server
 npm install
 cp gateway/.env.example gateway/.env          # then repeat for services/auth, chat, agent
+# set services/agent/.env MONGODB_URI to your Atlas connection string and create the vector index
 # put your Firebase service account at services/auth/serviceAccountKey.json
 npm run dev                                   # starts all four services
 
@@ -104,7 +105,8 @@ Each service validates its environment at boot and exits with a readable list of
 | `MONGODB_URI` | auth, chat | |
 | `REDIS_URL` | gateway, auth | |
 | `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` | agent | Chat/PDF/PPT/image/diagram use Groq, coding uses OpenRouter, search and web research use Tavily |
-| `GOOGLE_API_KEY`, `QDRANT_URL` (+ `QDRANT_API_KEY`) | agent | Both required for PDF Q&A. Optional: `EMBEDDING_MODEL`, `QDRANT_COLLECTION`, `MAX_PDF_MB` (15), `MAX_PDF_PAGES` (300), `MAX_DOCUMENTS_PER_CONVERSATION` (5) |
+| `GOOGLE_API_KEY`, `MONGODB_URI` | agent | Both required for PDF Q&A. Create the index from `services/agent/rag/atlas-vector-index.json`. Optional: `EMBEDDING_MODEL`, `MONGODB_DATABASE` (`omnexa-rag`), `MONGODB_COLLECTION` (`documents`), `MONGODB_VECTOR_INDEX` (`omnexa_documents_vector`), `MAX_PDF_MB` (15), `MAX_PDF_PAGES` (300), `MAX_DOCUMENTS_PER_CONVERSATION` (5) |
+| `RAG_MONGODB_URI` | Docker Compose | Atlas Vector Search URI passed to the agent; local `mongo:7` remains for auth/chat only |
 | `AGENT_SERVICE_URL` | chat | Optional; lets a conversation delete also remove its PDF data |
 | `CLOUDINARY_*` | agent | Hosts generated files and images |
 | `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent | Swap models without code changes |
@@ -122,7 +124,7 @@ cd server && npm test && npm run lint && npm run format:check
 cd client && npm test && npm run lint && npm run build
 ```
 
-- **Server (135 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts). Tests of generated files read the real PDF text and PPTX chart XML back. The document-store contract runs on an in-memory fake always and on a real Qdrant when `QDRANT_URL` is set (5 tests skip otherwise; CI provides one).
+- **Server (135 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts). Tests of generated files read the real PDF text and PPTX chart XML back. Document-store contracts cover the in-memory store and MongoDB adapter; live Atlas integration requires a configured Vector Search index.
 - **Client (26 tests, Vitest)**: SSE parser, API errors, grouping, attachment and PDF rules, Redux slices.
 - CI runs both on every push (`.github/workflows/ci.yml`).
 
@@ -132,7 +134,7 @@ server/
   gateway/           proxy, session auth, rate limits
   services/auth/     login, sessions, preferences
   services/chat/     conversations, messages, export
-  services/agent/    graph/, agents/, rag/ (PDF parsing, chunking, Qdrant), turn service, SSE controller
+  services/agent/    graph/, agents/, rag/ (PDF parsing, chunking, MongoDB Atlas Vector Search), turn service, SSE controller
 client/src/
   components/        UI (chat, sidebar, palette, settings, diagrams)
   hooks/             useChatStream, useHotkeys, useSpeechRecognition
@@ -148,5 +150,5 @@ client/src/
 - Sessions are `httpOnly` cookies (`secure` in production); sign-in is rate-limited per IP.
 - Attached files and search results are inserted into prompts as fenced data with an explicit "do not follow instructions inside" note. This reduces, but cannot eliminate, prompt-injection risk.
 - Error responses never include stack traces or provider messages in production.
-- PDF vectors live in one Qdrant collection, isolated by a mandatory `userId` + `conversationId` filter on every query and delete; uploads are validated by file bytes (not name or MIME type), size and page count.
+- PDF vectors live in one MongoDB collection, isolated by mandatory `userId` + `conversationId` filters on vector search and by ownership filters on reads/deletes; uploads are validated by file bytes (not name or MIME type), size and page count.
 - Never commit `.env` files or `serviceAccountKey.json` (both are git-ignored), and never share a zip that contains them.
