@@ -1,0 +1,126 @@
+services:
+  - type: web
+    name: omnexa-gateway
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm run start --workspace @omnexa/gateway
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - fromGroup: omnexa-internal
+      - key: CLIENT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_SERVICE_URL
+        fromService:
+          name: omnexa-auth
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CHAT_SERVICE_URL
+        fromService:
+          name: omnexa-chat
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AGENT_SERVICE_URL
+        fromService:
+          name: omnexa-agent
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: omnexa-auth
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm run start --workspace @omnexa/auth
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - fromGroup: omnexa-internal
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+
+  - type: web
+    name: omnexa-chat
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm run start --workspace @omnexa/chat
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - fromGroup: omnexa-internal
+      - key: MONGODB_URI
+        sync: false
+      - key: AGENT_SERVICE_URL
+        fromService:
+          name: omnexa-agent
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: omnexa-agent
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm run start --workspace @omnexa/agent
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - fromGroup: omnexa-internal
+      - key: CHAT_SERVICE_URL
+        fromService:
+          name: omnexa-chat
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AUTH_SERVICE_URL
+        fromService:
+          name: omnexa-auth
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: omnexa-rag
+      - key: MONGODB_COLLECTION
+        value: documents
+      - key: MONGODB_VECTOR_INDEX
+        value: omnexa_documents_vector
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+envVarGroups:
+  - name: omnexa-internal
+    envVars:
+      - key: INTERNAL_API_KEY
+        generateValue: true

@@ -3,9 +3,18 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../app.js';
 import { sessionKey } from '../../../../shared/session.js';
+import { loadServiceAccount } from '../firebase.js';
 
 const silent = { error() {}, warn() {}, info() {} };
 const KEY = 'i'.repeat(20);
+
+test('Firebase service account can be loaded from a JSON environment secret', () => {
+  const serviceAccount = { project_id: 'test-project', client_email: 'test@example.com' };
+  assert.deepEqual(
+    loadServiceAccount({ FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(serviceAccount) }),
+    serviceAccount,
+  );
+});
 
 const build = ({ verify } = {}) => {
   const sessions = new Map();

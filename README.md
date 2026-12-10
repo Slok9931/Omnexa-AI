@@ -8,18 +8,19 @@ An AI workspace where one chat box routes your request to the right specialist a
 
 **Agents**
 
-| Agent | What it does |
-| --- | --- |
-| Auto | Picks the agent for you: deterministic rules first, a validated LLM router second |
-| Chat | General conversation, streamed token by token |
-| Search | Live web search (Tavily); answers cite numbered sources shown as chips |
-| PDF Q&A | Upload PDFs and ask questions. Answers come only from your documents and cite the page (`report.pdf · p. 12`) |
-| Coding | Explains and debugs code, or builds a multi-file project you can preview and download as a ZIP |
-| Diagram | Flowcharts, sequence, ER, class, state, Gantt and mind maps as Mermaid, rendered inline with SVG export |
+| Agent     | What it does                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------- |
+| Auto      | Picks the agent for you: deterministic rules first, a validated LLM router second                              |
+| Chat      | General conversation, streamed token by token                                                                  |
+| Search    | Live web search (Tavily); answers cite numbered sources shown as chips                                         |
+| PDF Q&A   | Upload PDFs and ask questions. Answers come only from your documents and cite the page (`report.pdf · p. 12`)  |
+| Coding    | Explains and debugs code, or builds a multi-file project you can preview and download as a ZIP                 |
+| Diagram   | Flowcharts, sequence, ER, class, state, Gantt and mind maps as Mermaid, rendered inline with SVG export        |
 | PDF / PPT | Generates a formatted document or a slide deck, with **charts** (bar, line, pie, doughnut), and hosts the file |
-| Image | Generates an image from a prompt |
+| Image     | Generates an image from a prompt                                                                               |
 
 **PDF Q&A (RAG)**
+
 - Upload via the paperclip or drag and drop. Each PDF is read page by page, split into overlapping chunks (1000 characters, 200 overlap), embedded with Gemini (`gemini-embedding-001`) and stored in MongoDB Atlas Vector Search
 - Specific questions use similarity search; "summarise this" style questions sample the whole document instead, since similarity search cannot answer those
 - Follow-up questions are rewritten into standalone search queries first
@@ -27,16 +28,19 @@ An AI workspace where one chat box routes your request to the right specialist a
 - Scanned (image-only), encrypted, corrupt and fake-extension files are rejected with clear messages
 
 **Web research for files and diagrams**
+
 - Before writing a PDF or deck, drawing a diagram or coding, a fast planner decides whether the request needs real-world facts ("a PDF about Rohit Sharma") and, if so, runs a focused web search first
 - Generic requests (a meal plan, a login flowchart) are not searched; attached files are never sent to a search engine; chat, PDF Q&A and image requests never trigger it
 - Sources appear under the reply and are appended to the PDF (Sources section) or deck (Sources slide)
 - One switch in Settings turns it off
 
 **Charts in PDFs and decks**
+
 - PDFs get vector charts drawn directly with pdfkit; decks get native, editable PowerPoint charts
 - The model is told never to invent figures: charts are only added from real data in the request, attachments or research. Invalid charts are dropped without breaking the document
 
 **Chat experience**
+
 - Real-time streaming (Server-Sent Events) with **Stop**, **Regenerate** and **Retry**; a stopped reply keeps its partial text
 - Attach text or code files (picker or drag and drop); they are used as context and fenced against prompt injection
 - Voice dictation (Web Speech API), 👍/👎 feedback, copy, export a conversation to Markdown
@@ -44,6 +48,7 @@ An AI workspace where one chat box routes your request to the right specialist a
 - LLM-generated conversation titles
 
 **Workspace**
+
 - Sidebar grouped by date, with pin, inline rename, delete (with confirmation) and server-side search across titles and message text
 - `Ctrl/Cmd+K` command palette, `Ctrl/Cmd+Shift+O` new chat, `Esc` to stop generating
 - Responsive layout with a mobile drawer; keyboard and screen-reader friendly
@@ -69,7 +74,7 @@ flowchart LR
 - **Gateway** is the only public entry point. It resolves the session cookie in Redis, strips any client-supplied identity headers, attaches the verified `X-User-Id` plus a shared `X-Internal-Key`, rate-limits (per user on `/agent`, per IP on `/auth`) and streams responses through, which SSE requires.
 - **Auth** verifies Firebase Google sign-in, creates sessions and stores user preferences.
 - **Chat** owns conversations and messages. Every operation is scoped to the calling user; someone else's id looks like a 404.
-- **Agent** runs one *turn*: check ownership, save the user message, run the LangGraph (`router` → agent; `pdf`/`ppt`/`diagram`/`coding` pass through a silent `research` step first; `search → chat`), stream tokens, save the reply. It also owns PDF upload, chunking, embedding and retrieval.
+- **Agent** runs one _turn_: check ownership, save the user message, run the LangGraph (`router` → agent; `pdf`/`ppt`/`diagram`/`coding` pass through a silent `research` step first; `search → chat`), stream tokens, save the reply. It also owns PDF upload, chunking, embedding and retrieval.
 
 Services trust each other through `INTERNAL_API_KEY` (required in production). `server/shared/` holds the common foundation: validated config, structured logging, typed errors, request ids, rate limiter, health checks.
 
@@ -99,19 +104,36 @@ Or run everything with Docker: copy `.env.example` to `.env`, add the Firebase k
 
 Each service validates its environment at boot and exits with a readable list of what is wrong. See the `.env.example` next to each service. The important ones:
 
-| Variable | Service | Notes |
-| --- | --- | --- |
-| `INTERNAL_API_KEY` | all | Same value everywhere; required when `NODE_ENV=production` |
-| `MONGODB_URI` | auth, chat | |
-| `REDIS_URL` | gateway, auth | |
-| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` | agent | Chat/PDF/PPT/image/diagram use Groq, coding uses OpenRouter, search and web research use Tavily |
-| `GOOGLE_API_KEY`, `MONGODB_URI` | agent | Both required for PDF Q&A. Create the index from `services/agent/rag/atlas-vector-index.json`. Optional: `EMBEDDING_MODEL`, `MONGODB_DATABASE` (`omnexa-rag`), `MONGODB_COLLECTION` (`documents`), `MONGODB_VECTOR_INDEX` (`omnexa_documents_vector`), `MAX_PDF_MB` (15), `MAX_PDF_PAGES` (300), `MAX_DOCUMENTS_PER_CONVERSATION` (5) |
-| `RAG_MONGODB_URI` | Docker Compose | Atlas Vector Search URI passed to the agent; local `mongo:7` remains for auth/chat only |
-| `AGENT_SERVICE_URL` | chat | Optional; lets a conversation delete also remove its PDF data |
-| `CLOUDINARY_*` | agent | Hosts generated files and images |
-| `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent | Swap models without code changes |
-| `AGENT_RATE_LIMIT_MAX` / `_WINDOW_SECONDS` | gateway | Default 40 requests per 10 minutes per user |
-| `VITE_SERVER_URL`, `VITE_FIREBASE_API_KEY` | client | Build-time |
+| Variable                                                             | Service        | Notes                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INTERNAL_API_KEY`                                                   | all            | Same value everywhere; required when `NODE_ENV=production`                                                                                                                                                                                                                                                                            |
+| `MONGODB_URI`                                                        | auth, chat     |                                                                                                                                                                                                                                                                                                                                       |
+| `REDIS_URL`                                                          | gateway, auth  |                                                                                                                                                                                                                                                                                                                                       |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY`               | agent          | Chat/PDF/PPT/image/diagram use Groq, coding uses OpenRouter, search and web research use Tavily                                                                                                                                                                                                                                       |
+| `GOOGLE_API_KEY`, `MONGODB_URI`                                      | agent          | Both required for PDF Q&A. Create the index from `services/agent/rag/atlas-vector-index.json`. Optional: `EMBEDDING_MODEL`, `MONGODB_DATABASE` (`omnexa-rag`), `MONGODB_COLLECTION` (`documents`), `MONGODB_VECTOR_INDEX` (`omnexa_documents_vector`), `MAX_PDF_MB` (15), `MAX_PDF_PAGES` (300), `MAX_DOCUMENTS_PER_CONVERSATION` (5) |
+| `RAG_MONGODB_URI`                                                    | Docker Compose | Atlas Vector Search URI passed to the agent; local `mongo:7` remains for auth/chat only                                                                                                                                                                                                                                               |
+| `AGENT_SERVICE_URL`                                                  | chat           | Optional; lets a conversation delete also remove its PDF data                                                                                                                                                                                                                                                                         |
+| `CLOUDINARY_*`                                                       | agent          | Hosts generated files and images                                                                                                                                                                                                                                                                                                      |
+| `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent          | Swap models without code changes                                                                                                                                                                                                                                                                                                      |
+| `AGENT_RATE_LIMIT_MAX` / `_WINDOW_SECONDS`                           | gateway        | Default 40 requests per 10 minutes per user                                                                                                                                                                                                                                                                                           |
+| `VITE_SERVER_URL`, `VITE_FIREBASE_API_KEY`                           | client         | Build-time                                                                                                                                                                                                                                                                                                                            |
+
+## Deploy on Vercel and Render
+
+The repository includes a Render Blueprint at `render.yaml` and a Vercel proxy config at `client/vercel.json`. Deploy the Render Blueprint from the repository root; it creates the existing gateway, auth, chat and agent services on the Free plan. The shared `INTERNAL_API_KEY` is generated by Render. At the initial Blueprint setup, provide the `sync: false` values from your local service `.env` files; Render does not read local `.env` files.
+
+Set these Render values when prompted:
+
+- Gateway: `CLIENT_URL` to the production Vercel origin, and `REDIS_URL` to your hosted Redis URL.
+- Auth: `MONGODB_URI`, `REDIS_URL`, and `FIREBASE_SERVICE_ACCOUNT_JSON` (paste the full Firebase service-account JSON).
+- Chat: `MONGODB_URI` for the chat database.
+- Agent: `MONGODB_URI` for Atlas, `GOOGLE_API_KEY`, plus whichever provider keys/features you use.
+
+For PDF Q&A, create the `omnexa-rag.documents` collection in Atlas and create its Vector Search index from `server/services/agent/rag/atlas-vector-index.json`. Render sets the database, collection, and index name to match that definition.
+
+Create the Vercel project with the **Root Directory** set to `client`. Set `VITE_SERVER_URL` to `/api`, `BACKEND_URL` to the gateway's Render URL (for example, `https://omnexa-gateway.onrender.com`), and `VITE_FIREBASE_API_KEY` to your Firebase web API key. Add the deployed Vercel domain to Firebase Authentication's Authorized domains. The `/api` rewrite keeps session requests on the Vercel origin so the HTTP-only cookie works with the existing `SameSite=Lax` setting.
+
+Free-tier caveats: Render Free web services sleep after 15 minutes without traffic and can take about a minute to wake. The 750 monthly free instance hours are shared across the four services; if all four stayed active continuously, they would use that allowance in about 7.8 days. This is suitable for a low-traffic demo, not reliable always-on production hosting.
 
 ## API
 

@@ -4,11 +4,16 @@ import { cert, getApps, initializeApp } from 'firebase-admin/app';
 
 const DEFAULT_KEY_PATH = './serviceAccountKey.json';
 
-const loadServiceAccount = () => {
-  const keyPath = resolve(
-    process.cwd(),
-    process.env.FIREBASE_SERVICE_ACCOUNT_PATH || DEFAULT_KEY_PATH,
-  );
+export const loadServiceAccount = (source = process.env) => {
+  if (source.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      return JSON.parse(source.FIREBASE_SERVICE_ACCOUNT_JSON);
+    } catch (error) {
+      throw new Error(`Could not parse FIREBASE_SERVICE_ACCOUNT_JSON: ${error.message}`);
+    }
+  }
+
+  const keyPath = resolve(process.cwd(), source.FIREBASE_SERVICE_ACCOUNT_PATH || DEFAULT_KEY_PATH);
   try {
     return JSON.parse(readFileSync(keyPath, 'utf8'));
   } catch (error) {
