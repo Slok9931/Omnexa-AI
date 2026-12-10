@@ -17,6 +17,7 @@ function ChatInput() {
   const { send, stop } = useChatStream();
   const { upload: uploadPdf } = useDocuments();
   const { selectedConversation } = useSelector((state) => state.conversation);
+  const { items: documents } = useSelector((state) => state.document);
   const { stream } = useSelector((state) => state.message);
   const { defaultAgent } = useSelector((state) => state.user.preferences);
 
@@ -25,7 +26,12 @@ function ChatInput() {
   // A chip click overrides the default only until the default itself changes
   // (e.g. the user saves new Settings), so a saved default always wins.
   const [override, setOverride] = useState(null);
-  const selectedAgent = override?.basedOn === defaultAgent ? override.agent : defaultAgent;
+  const selectedAgent =
+    override?.basedOn === defaultAgent
+      ? override.agent
+      : documents.length > 0 && defaultAgent === "auto"
+        ? "rag"
+        : defaultAgent;
   const setSelectedAgent = (agent) => setOverride({ agent, basedOn: defaultAgent });
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef(null);
