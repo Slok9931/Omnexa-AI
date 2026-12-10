@@ -22,6 +22,16 @@ services:
       interval: 10s
       retries: 5
 
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    volumes: [qdrant-data:/qdrant/storage]
+    healthcheck:
+      # The image ships without curl or wget, so probe the port from bash.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      retries: 5
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -59,6 +69,8 @@ services:
       <<: *common-env
       PORT: 8002
       MONGODB_URI: mongodb://mongo:27017/omnexa-chat
+      # Deleting a conversation also removes its uploaded PDF data
+      AGENT_SERVICE_URL: http://agent:8003
 
   agent:
     <<: *service
@@ -71,6 +83,9 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       TAVILY_API_KEY: ${TAVILY_API_KEY}
+      # PDF Q&A (leave GOOGLE_API_KEY empty to disable it)
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
@@ -87,3 +102,4 @@ services:
 
 volumes:
   mongo-data:
+  qdrant-data:

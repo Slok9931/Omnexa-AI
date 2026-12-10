@@ -9,6 +9,13 @@ jobs:
   server:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: server } }
+    # A real Qdrant so the document-store contract tests run against it, not only the in-memory fake
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.3
+        ports: ["6333:6333"]
+    env:
+      QDRANT_URL: http://localhost:6333
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -74,7 +74,7 @@ function SettingsModal() {
             ref={textareaRef}
             value={instructions}
             maxLength={MAX_INSTRUCTIONS}
-            rows={6}
+            rows={4}
             onChange={(event) => setInstructions(event.target.value)}
             placeholder="e.g. I'm a backend engineer. Be concise, prefer TypeScript examples, and show trade-offs."
             className="mt-2 w-full resize-y rounded-xl border border-white/8 bg-white/3 p-3 text-sm leading-relaxed text-slate-200 outline-none transition-colors placeholder:text-slate-600 focus:border-indigo-400/40"

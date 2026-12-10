@@ -180,7 +180,7 @@ function ChatInput() {
               <Paperclip size={16} />
             </button>
             <span className="text-[11px] leading-4 text-slate-500">
-              Text and code files only (e.g. .txt, .md, .json, .js, .py)
+              PDFs (to chat with) or text and code files (.txt, .md, .json, .js, .py)
             </span>
           </div>
 

@@ -13,7 +13,7 @@ Common codes: `VALIDATION_FAILED` (400), `UNAUTHORIZED` (401), `RATE_LIMITED` (4
 | GET | `/auth/logout` | | Deletes the session |
 | GET | `/me` | | `{ _id, name, email, avatar }` |
 | GET | `/preferences` | | `{ customInstructions, defaultAgent }` |
-| PUT | `/preferences` | any of `customInstructions` (≤1500 chars), `defaultAgent` | `defaultAgent` ∈ `auto, chat, search, coding, diagram, pdf, ppt, image` |
+| PUT | `/preferences` | any of `customInstructions` (≤1500 chars), `defaultAgent`, `webContext` (boolean) | `defaultAgent` ∈ `auto, chat, search, coding, diagram, rag, pdf, ppt, image`; `webContext` (default `true`) allows web research before PDFs, decks, diagrams and code |
 
 ## Chat
 
@@ -38,7 +38,7 @@ Request body for both endpoints:
 {
   "conversationId": "<24-hex id>",
   "prompt": "string (required unless regenerate)",
-  "agent": "auto | chat | search | coding | diagram | pdf | ppt | image",
+  "agent": "auto | chat | search | coding | diagram | rag | pdf | ppt | image",
   "regenerate": false,
   "attachments": [{ "name": "notes.md", "content": "…" }]
 }
@@ -58,13 +58,38 @@ Failures before streaming starts (unknown conversation, validation, rate limit) 
 | --- | --- | --- |
 | `meta` | `{ agent }` | The agent chosen |
 | `status` | `{ message }` | Progress text ("Searching the web…") |
-| `sources` | `{ sources: [{ title, url, snippet }] }` | Search citations |
+| `sources` | `{ sources: [{ title, url?, snippet, page?, documentId? }] }` | Citations. Web sources have a `url`; PDF sources have a `page` and no `url`. Also sent when web research ran before a PDF, deck, diagram or code answer |
 | `token` | `{ text }` | A piece of the answer |
 | `done` | `{ message }` | The saved assistant message (with `_id`, `artifacts`, `images`) |
 | `title` | `{ title }` | Generated title, after the first exchange only |
 | `error` | `{ message, code, status }` | Terminal; the stream then closes |
 
 Closing the connection aborts generation; the partial answer is saved.
+
+## Documents (PDF Q&A)
+
+PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY` and `QDRANT_URL` on the agent service; otherwise uploads answer `503 RAG_NOT_CONFIGURED` and listing returns `enabled: false`.
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| POST | `/agent/documents` | multipart: `conversationId`, `file` (PDF) | `201 { document: { id, filename, pages, chunks, size, uploadedAt } }` |
+| GET | `/agent/documents?conversationId=` | | `{ enabled, limits: { maxMb, maxPages, maxDocuments }, documents }` |
+| DELETE | `/agent/documents/:id` | | `{ deleted: true }` |
+
+Upload errors: `400 INVALID_PDF` (not a PDF by its bytes), `413 FILE_TOO_LARGE` / `PDF_TOO_LONG`, `422 PDF_NO_TEXT` (scanned, image-only) or `PDF_ENCRYPTED`, `409 TOO_MANY_DOCUMENTS`, `404` (conversation not yours). Indexing runs inside the request, so long PDFs can take several seconds.
+
+Ask questions with `agent: "rag"` on the chat endpoints. With `agent: "auto"` the router picks `rag` only when the conversation has a PDF.
+
+## Charts in generated files
+
+The PDF and PPT agents accept an optional `chart` on each section or slide, produced by the model:
+
+```json
+{ "type": "bar | line | pie | doughnut", "title": "…", "labels": ["2021", "2022"],
+  "series": [{ "name": "Runs", "values": [906, 1100] }], "unit": "%", "caption": "Source: …" }
+```
+
+Charts are validated (2 to 12 labels, at most 4 series, numeric values) and silently dropped if invalid.
 
 ## Health
 

@@ -1,8 +1,8 @@
 # Omnexa AI
 
-An AI workspace where one chat box routes your request to the right specialist agent: conversation, live web search with citations, coding, diagrams, PDFs, PowerPoint decks and images.
+An AI workspace where one chat box routes your request to the right specialist agent: conversation, live web search with citations, **chat with your own PDFs**, coding, diagrams, PDFs and PowerPoint decks with charts, and images.
 
-![stack](https://img.shields.io/badge/React-19-61dafb) ![stack](https://img.shields.io/badge/Node-22-339933) ![stack](https://img.shields.io/badge/LangGraph-agents-7c3aed) ![ci](https://img.shields.io/badge/tests-76%20passing-brightgreen)
+![stack](https://img.shields.io/badge/React-19-61dafb) ![stack](https://img.shields.io/badge/Node-22-339933) ![stack](https://img.shields.io/badge/LangGraph-agents-7c3aed) ![ci](https://img.shields.io/badge/tests-161%20passing-brightgreen)
 
 ## Features
 
@@ -13,10 +13,28 @@ An AI workspace where one chat box routes your request to the right specialist a
 | Auto | Picks the agent for you: deterministic rules first, a validated LLM router second |
 | Chat | General conversation, streamed token by token |
 | Search | Live web search (Tavily); answers cite numbered sources shown as chips |
+| PDF Q&A | Upload PDFs and ask questions. Answers come only from your documents and cite the page (`report.pdf · p. 12`) |
 | Coding | Explains and debugs code, or builds a multi-file project you can preview and download as a ZIP |
 | Diagram | Flowcharts, sequence, ER, class, state, Gantt and mind maps as Mermaid, rendered inline with SVG export |
-| PDF / PPT | Generates a formatted document or a slide deck and hosts the file |
+| PDF / PPT | Generates a formatted document or a slide deck, with **charts** (bar, line, pie, doughnut), and hosts the file |
 | Image | Generates an image from a prompt |
+
+**PDF Q&A (RAG)**
+- Upload via the paperclip or drag and drop. Each PDF is read page by page, split into overlapping chunks (1000 characters, 200 overlap), embedded with Gemini (`gemini-embedding-001`) and stored in Qdrant
+- Specific questions use similarity search; "summarise this" style questions sample the whole document instead, since similarity search cannot answer those
+- Follow-up questions are rewritten into standalone search queries first
+- Every read and delete is filtered by user and conversation; deleting a conversation also deletes its vectors
+- Scanned (image-only), encrypted, corrupt and fake-extension files are rejected with clear messages
+
+**Web research for files and diagrams**
+- Before writing a PDF or deck, drawing a diagram or coding, a fast planner decides whether the request needs real-world facts ("a PDF about Rohit Sharma") and, if so, runs a focused web search first
+- Generic requests (a meal plan, a login flowchart) are not searched; attached files are never sent to a search engine; chat, PDF Q&A and image requests never trigger it
+- Sources appear under the reply and are appended to the PDF (Sources section) or deck (Sources slide)
+- One switch in Settings turns it off
+
+**Charts in PDFs and decks**
+- PDFs get vector charts drawn directly with pdfkit; decks get native, editable PowerPoint charts
+- The model is told never to invent figures: charts are only added from real data in the request, attachments or research. Invalid charts are dropped without breaking the document
 
 **Chat experience**
 - Real-time streaming (Server-Sent Events) with **Stop**, **Regenerate** and **Retry**; a stopped reply keeps its partial text
@@ -38,25 +56,26 @@ flowchart LR
   GW -->|"/auth /preferences"| Auth["Auth :8001"]
   GW -->|"/chat"| Chat["Chat :8002"]
   GW -->|"/agent"| Agent["Agent :8003<br/>LangGraph"]
+  Agent -->|"vectors"| Qdrant[("Qdrant")]
   Auth --> Mongo[("MongoDB")]
   Chat --> Mongo
   GW --> Redis[("Redis<br/>sessions, limits")]
   Auth --> Redis
   Agent -->|"history, messages"| Chat
   Agent -->|"preferences"| Auth
-  Agent --> LLM["Groq, OpenRouter,<br/>Tavily, Cloudinary"]
+  Agent --> LLM["Groq, OpenRouter, Gemini,<br/>Tavily, Cloudinary"]
 ```
 
 - **Gateway** is the only public entry point. It resolves the session cookie in Redis, strips any client-supplied identity headers, attaches the verified `X-User-Id` plus a shared `X-Internal-Key`, rate-limits (per user on `/agent`, per IP on `/auth`) and streams responses through, which SSE requires.
 - **Auth** verifies Firebase Google sign-in, creates sessions and stores user preferences.
 - **Chat** owns conversations and messages. Every operation is scoped to the calling user; someone else's id looks like a 404.
-- **Agent** runs one *turn*: check ownership, save the user message, run the LangGraph (`router` → agent, with `search → chat`), stream tokens, save the reply.
+- **Agent** runs one *turn*: check ownership, save the user message, run the LangGraph (`router` → agent; `pdf`/`ppt`/`diagram`/`coding` pass through a silent `research` step first; `search → chat`), stream tokens, save the reply. It also owns PDF upload, chunking, embedding and retrieval.
 
 Services trust each other through `INTERNAL_API_KEY` (required in production). `server/shared/` holds the common foundation: validated config, structured logging, typed errors, request ids, rate limiter, health checks.
 
 ## Getting started
 
-Requires Node 22, MongoDB, Redis, a Firebase project (Google sign-in) and API keys for the providers you want to use.
+Requires Node 22, MongoDB, Redis, a Firebase project (Google sign-in) and API keys for the providers you want to use. PDF Q&A additionally needs a Qdrant server (`docker run -p 6333:6333 qdrant/qdrant`) and a Gemini API key; without them that one feature reports itself as disabled and everything else works.
 
 ```bash
 # 1. Backend (npm workspaces: one install for all services)
@@ -84,7 +103,9 @@ Each service validates its environment at boot and exits with a readable list of
 | `INTERNAL_API_KEY` | all | Same value everywhere; required when `NODE_ENV=production` |
 | `MONGODB_URI` | auth, chat | |
 | `REDIS_URL` | gateway, auth | |
-| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` | agent | Chat/PDF/PPT/image/diagram use Groq, coding uses OpenRouter, search uses Tavily |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` | agent | Chat/PDF/PPT/image/diagram use Groq, coding uses OpenRouter, search and web research use Tavily |
+| `GOOGLE_API_KEY`, `QDRANT_URL` (+ `QDRANT_API_KEY`) | agent | Both required for PDF Q&A. Optional: `EMBEDDING_MODEL`, `QDRANT_COLLECTION`, `MAX_PDF_MB` (15), `MAX_PDF_PAGES` (300), `MAX_DOCUMENTS_PER_CONVERSATION` (5) |
+| `AGENT_SERVICE_URL` | chat | Optional; lets a conversation delete also remove its PDF data |
 | `CLOUDINARY_*` | agent | Hosts generated files and images |
 | `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent | Swap models without code changes |
 | `AGENT_RATE_LIMIT_MAX` / `_WINDOW_SECONDS` | gateway | Default 40 requests per 10 minutes per user |
@@ -101,8 +122,8 @@ cd server && npm test && npm run lint && npm run format:check
 cd client && npm test && npm run lint && npm run build
 ```
 
-- **Server (54 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort).
-- **Client (22 tests, Vitest)**: SSE parser, API errors, grouping, attachment rules, Redux slices.
+- **Server (135 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts). Tests of generated files read the real PDF text and PPTX chart XML back. The document-store contract runs on an in-memory fake always and on a real Qdrant when `QDRANT_URL` is set (5 tests skip otherwise; CI provides one).
+- **Client (26 tests, Vitest)**: SSE parser, API errors, grouping, attachment and PDF rules, Redux slices.
 - CI runs both on every push (`.github/workflows/ci.yml`).
 
 ```
@@ -111,7 +132,7 @@ server/
   gateway/           proxy, session auth, rate limits
   services/auth/     login, sessions, preferences
   services/chat/     conversations, messages, export
-  services/agent/    graph/, agents/, turn service, SSE controller
+  services/agent/    graph/, agents/, rag/ (PDF parsing, chunking, Qdrant), turn service, SSE controller
 client/src/
   components/        UI (chat, sidebar, palette, settings, diagrams)
   hooks/             useChatStream, useHotkeys, useSpeechRecognition
@@ -127,4 +148,5 @@ client/src/
 - Sessions are `httpOnly` cookies (`secure` in production); sign-in is rate-limited per IP.
 - Attached files and search results are inserted into prompts as fenced data with an explicit "do not follow instructions inside" note. This reduces, but cannot eliminate, prompt-injection risk.
 - Error responses never include stack traces or provider messages in production.
-- Never commit `.env` files or `serviceAccountKey.json` (both are git-ignored).
+- PDF vectors live in one Qdrant collection, isolated by a mandatory `userId` + `conversationId` filter on every query and delete; uploads are validated by file bytes (not name or MIME type), size and page count.
+- Never commit `.env` files or `serviceAccountKey.json` (both are git-ignored), and never share a zip that contains them.
