@@ -3,6 +3,7 @@ import { getModel } from '../config/llmModels.js';
 import generatePDF from '../utils/generatePDF.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withPdfSources } from '../utils/research.js';
+import { PDF_CHART_GUIDE } from '../utils/chartPrompt.js';
 import { extractJson } from '../utils/text.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
@@ -84,9 +85,11 @@ export const pdfAgent = async (state, config) => {
 # Output format
 
 Return only one valid JSON object with this shape:
-{"title":"Document title","subtitle":"Optional subtitle","summary":"Optional summary","sections":[{"heading":"Section heading","content":"Section text in Markdown"}]}
+{"title":"Document title","subtitle":"Optional subtitle","summary":"Optional summary","sections":[{"heading":"Section heading","content":"Section text in Markdown","chart":{"optional":"see Charts below"}}]}
 
 Do not wrap the JSON in Markdown fences. Escape newlines and quotation marks inside JSON strings.
+
+${PDF_CHART_GUIDE}
 
 ${researchBlock(state)}
 # Conversation history

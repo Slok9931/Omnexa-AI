@@ -1,8 +1,11 @@
 import pptxgen from "pptxgenjs";
+import { CHART_COLORS, normalizeChart } from "./charts.js";
 
 const BRAND = "Omnexa AI";
 const COLORS = { dark: "1E1B4B", ink: "111827", body: "334155", muted: "94A3B8", accent: "4F46E5", highlight: "F59E0B", paper: "F8FAFC", rule: "E2E8F0", white: "FFFFFF" };
 const MAX_POINTS = 6;
+// With a chart on the slide there is less room for text.
+const MAX_POINTS_WITH_CHART = 4;
 
 export const generatePPT = async (data) => {
     const ppt = new pptxgen();
@@ -19,7 +22,7 @@ export const generatePPT = async (data) => {
     }
     addCover(ppt, data)
     data?.slides?.forEach((slide, index) => {
-        addContentSlide(ppt, slide.title, slide.points, index + 1, data.slides.length);
+        addContentSlide(ppt, slide, index + 1, data.slides.length);
     });
     addThankYou(ppt);
     return ppt;
@@ -61,10 +64,54 @@ const getCards = (count) => {
     }));
 }
 
-const addContentSlide = (ppt, title, points, number, total) => {
-    const items = [points].flat().filter(Boolean).map(String);
+// Number formats for axis and data labels, e.g. 45 -> 45%, 1200 -> $1,200.
+const formatCodeFor = (unit) => {
+    if (unit === "%") return '0.##"%"';
+    if (["$", "€", "£"].includes(unit)) return `"${unit}"#,##0.##`;
+    return "#,##0.##";
+}
 
-    for (let start = 0; start === 0 || start < items.length; start += MAX_POINTS) {
+// A native PowerPoint chart (editable in PowerPoint, sharp at any size).
+const addChart = (ppt, slide, chart, box) => {
+    const isPie = chart.type === "pie" || chart.type === "doughnut";
+    const hasCaption = Boolean(chart.caption);
+    const area = { ...box, h: hasCaption ? box.h - 0.35 : box.h };
+    const format = formatCodeFor(chart.unit);
+    const colors = CHART_COLORS.map((color) => color.replace("#", ""));
+    const data = chart.series.map((series) => ({ name: series.name, labels: chart.labels, values: series.values }));
+    const type = { bar: ppt.charts.BAR, line: ppt.charts.LINE, pie: ppt.charts.PIE, doughnut: ppt.charts.DOUGHNUT }[chart.type];
+
+    slide.addShape("rect", { ...box, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
+    slide.addChart(type, data, {
+        x: area.x + 0.1, y: area.y + 0.1, w: area.w - 0.2, h: area.h - 0.2,
+        chartColors: isPie ? colors.slice(0, chart.labels.length) : colors.slice(0, chart.series.length),
+        showTitle: Boolean(chart.title), title: chart.title, titleFontSize: 14, titleColor: COLORS.ink, titleBold: true,
+        showLegend: isPie || chart.series.length > 1, legendPos: isPie ? "r" : "b", legendFontSize: 11, legendColor: COLORS.body,
+        catAxisLabelFontSize: 11, catAxisLabelColor: COLORS.body,
+        valAxisLabelFontSize: 11, valAxisLabelColor: COLORS.body, valAxisLabelFormatCode: format,
+        valGridLine: { color: COLORS.rule, size: 0.5 }, catGridLine: { style: "none" },
+        // Value labels only where they stay legible: single series, or a handful of grouped bars.
+        showValue: !isPie && (chart.series.length === 1 ? chart.labels.length <= 14 : chart.type === "bar" && chart.labels.length * chart.series.length <= 6),
+        dataLabelFormatCode: format, dataLabelFontSize: 10, dataLabelColor: COLORS.body,
+        ...(chart.type === "bar" && { barGapWidthPct: 60 }),
+        ...(chart.type === "line" && { lineSize: 3, lineDataSymbolSize: 8, dataLabelPosition: "t" }),
+        // Slices show their share: the raw value when the unit is already %, otherwise a percentage.
+        ...(isPie && { showPercent: chart.unit !== "%", showValue: chart.unit === "%", dataLabelFormatCode: chart.unit === "%" ? format : "0%", dataLabelColor: COLORS.white, dataLabelFontSize: 12, dataLabelPosition: chart.type === "pie" ? "inEnd" : undefined }),
+        ...(chart.type === "doughnut" && { holeSize: 55 }),
+    });
+    if (hasCaption) {
+        slide.addText(chart.caption, { x: box.x + 0.15, y: box.y + box.h - 0.38, w: box.w - 0.3, h: 0.3, margin: 0, fontSize: 10, italic: true, color: COLORS.muted });
+    }
+}
+
+const addContentSlide = (ppt, spec, number, total) => {
+    const { title, points } = spec;
+    const items = [points].flat().filter(Boolean).map(String);
+    // A chart the model got wrong is dropped; the slide still shows its points.
+    const chart = normalizeChart(spec.chart);
+
+    for (let start = 0, first = true; first || start < items.length; first = false) {
+        const withChart = Boolean(chart) && first;
         const slide = ppt.addSlide();
         slide.background = { color: COLORS.paper };
         const heading = title || "Overview";
@@ -74,15 +121,32 @@ const addContentSlide = (ppt, title, points, number, total) => {
             x: 0.8, y: 0.85, w: 11.73, h: 0.9, margin: 0, fontSize: 32, bold: true, color: COLORS.ink, fit: "shrink",
         });
 
-        const chunk = items.slice(start, start + MAX_POINTS);
-        getCards(chunk.length).forEach((card, i) => {
-            slide.addShape("rect", { ...card, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
-            slide.addShape("rect", { x: card.x, y: card.y, w: card.w, h: 0.09, fill: { color: i % 2 ? COLORS.highlight : COLORS.accent } });
-            slide.addText(chunk[i], {
-                x: card.x + 0.2, y: card.y + 0.25, w: card.w - 0.4, h: card.h - 0.4,
-                fontSize: chunk.length <= 3 ? 22 : 18, color: COLORS.body, align: "left", valign: "middle", fit: "shrink",
+        const chunk = items.slice(start, start + (withChart ? MAX_POINTS_WITH_CHART : MAX_POINTS));
+        start += chunk.length || 1;
+
+        if (withChart && chunk.length) {
+            // Key points stacked on the left, chart on the right.
+            const gap = 0.2;
+            const h = (4.4 - gap * (chunk.length - 1)) / chunk.length;
+            chunk.forEach((text, i) => {
+                const card = { x: 0.8, y: 2.2 + i * (h + gap), w: 4.3, h };
+                slide.addShape("rect", { ...card, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
+                slide.addShape("rect", { x: card.x, y: card.y, w: 0.09, h: card.h, fill: { color: i % 2 ? COLORS.highlight : COLORS.accent } });
+                slide.addText(text, { x: card.x + 0.25, y: card.y + 0.1, w: card.w - 0.4, h: card.h - 0.2, fontSize: 16, color: COLORS.body, align: "left", valign: "middle", fit: "shrink" });
             });
-        });
+            addChart(ppt, slide, chart, { x: 5.4, y: 2.2, w: 7.13, h: 4.4 });
+        } else if (withChart) {
+            addChart(ppt, slide, chart, { x: 0.8, y: 2.2, w: 11.73, h: 4.4 });
+        } else {
+            getCards(chunk.length).forEach((card, i) => {
+                slide.addShape("rect", { ...card, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
+                slide.addShape("rect", { x: card.x, y: card.y, w: card.w, h: 0.09, fill: { color: i % 2 ? COLORS.highlight : COLORS.accent } });
+                slide.addText(chunk[i], {
+                    x: card.x + 0.2, y: card.y + 0.25, w: card.w - 0.4, h: card.h - 0.4,
+                    fontSize: chunk.length <= 3 ? 22 : 18, color: COLORS.body, align: "left", valign: "middle", fit: "shrink",
+                });
+            });
+        }
 
         slide.addText(BRAND, { x: 0.8, y: 6.9, w: 3, h: 0.3, margin: 0, fontSize: 10, color: COLORS.muted });
         slide.addText(`${number} / ${total}`, { x: 10.43, y: 6.9, w: 2.1, h: 0.3, margin: 0, fontSize: 10, color: COLORS.muted, align: "right" });

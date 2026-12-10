@@ -3,6 +3,7 @@ import { getModel } from '../config/llmModels.js';
 import { generatePPT } from '../utils/generatePPT.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withSlideSources } from '../utils/research.js';
+import { PPT_CHART_GUIDE } from '../utils/chartPrompt.js';
 import { extractJson } from '../utils/text.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
@@ -67,9 +68,11 @@ export const pptAgent = async (state, config) => {
 # Output format
 
 Return only one valid JSON object with this shape:
-{"title":"Presentation title","subtitle":"Optional subtitle","slides":[{"title":"Slide title","points":["Point one","Point two","Point three"]}]}
+{"title":"Presentation title","subtitle":"Optional subtitle","slides":[{"title":"Slide title","points":["Point one","Point two","Point three"],"chart":{"optional":"see Charts below"}}]}
 
 Do not wrap the JSON in Markdown fences. Include 5 to 10 content slides unless the user asks for a different number. Each slide should have 3 to 5 concise points. Escape newlines and quotation marks inside JSON strings.
+
+${PPT_CHART_GUIDE}
 
 ${researchBlock(state)}
 # Conversation history

@@ -1,4 +1,6 @@
 import PDFDocument from "pdfkit";
+import { normalizeChart } from "./charts.js";
+import { chartHeight, drawChart } from "./pdfCharts.js";
 
 const BRAND = "Omnexa AI";
 const PAGE_WIDTH = 595.28;
@@ -203,6 +205,11 @@ const toBlocks = (section) => {
   if (section.numbered?.length) blocks.push({ type: "numbered", items: section.numbered });
   if (section.table) blocks.push({ type: "table", ...section.table });
   if (section.callout) blocks.push({ type: "callout", ...section.callout });
+  if (section.chart) {
+    // A chart the model got wrong is dropped; the section still renders.
+    const chart = normalizeChart(section.chart);
+    if (chart) blocks.push({ type: "chart", chart: sanitize(chart) });
+  }
 
   return blocks;
 };
@@ -689,6 +696,9 @@ const renderBlock = (ctx, block) => {
     case "callout":
       callout(ctx, block);
       break;
+    case "chart":
+      drawChart(ctx, block.chart, { left: LEFT, width: CONTENT_WIDTH, ensure, colors: COLORS });
+      break;
     case "code":
       codeBlock(ctx, block.text);
       break;
@@ -701,6 +711,10 @@ const renderBlock = (ctx, block) => {
 };
 
 const renderSection = (ctx, section) => {
+  // Keep a heading together with its chart: if heading + intro + chart cannot
+  // fit on this page, start the section on a new page instead of stranding it.
+  const chartBlock = section.blocks.find((block) => block.type === "chart");
+  if (chartBlock && !isAtTop(ctx.doc)) ensure(ctx, 110 + chartHeight(chartBlock.chart));
   if (section.heading) sectionHeading(ctx, section);
   section.blocks.forEach((block) => renderBlock(ctx, block));
   section.children.forEach((child) => renderSection(ctx, child));
