@@ -217,6 +217,7 @@ function ChatInput() {
               <button
                 type="button"
                 aria-label="Send message"
+                title={canSend ? "Send message" : "Type a message or attach a file first"}
                 disabled={!canSend}
                 onClick={submit}
                 className={`flex items-center justify-center rounded-lg border border-transparent bg-linear-to-br from-indigo-500 to-violet-700 p-2 text-sm font-medium text-white transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${canSend ? "cursor-pointer hover:opacity-90" : "cursor-not-allowed opacity-50"}`}
