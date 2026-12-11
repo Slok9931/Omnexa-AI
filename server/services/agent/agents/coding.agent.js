@@ -14,8 +14,9 @@ export const codingAgent = async (state, config) => {
   const intentLLM = await getModel('intent');
   const codeLLM = await getModel('coding');
   const intentRes =
-    await intentLLM.invoke(`You are an intent classifier. Return one of these values: 
-        - CODE_GENERATION
+    await intentLLM.invoke(`You are an intent classifier. Reply with exactly one label from this list and nothing else:
+        - PROJECT_GENERATION: the user wants a runnable multi-file web project they can preview (HTML/CSS/JS, React, Next.js, Vue)
+        - CODE_GENERATION: the user wants one function, script, query, algorithm or small file, in any language (Python, Java, Go, SQL, C++, Bash, TypeScript)
         - CODE_REVIEW
         - CODE_DEBUGGING
         - CODE_OPTIMIZATION
@@ -25,9 +26,15 @@ export const codingAgent = async (state, config) => {
         - CODE_TESTING
         - CODE_DEPLOYMENT
         - CODE_MAINTENANCE
+        Choose PROJECT_GENERATION only when the deliverable is a web UI or a multi-file project. A single function, script or file, or a project in a non-web language, is CODE_GENERATION.
         ${state.messages?.length ? `Recent conversation (for context only):\n${historyAsText(state.messages, 2)}\n\n` : ''}User request: ${state.rawPrompt}`);
-  const intent = String(intentRes.content).trim().toUpperCase();
-  if (intent.includes('CODE_GENERATION')) {
+  const label = String(intentRes.content)
+    .toUpperCase()
+    .match(/PROJECT_GENERATION|CODE_[A-Z_]+/);
+  const intent = label?.[0] ?? '';
+  // The front-end project builder. CODE_GENERATION, and every other label, is answered
+  // below by the language-agnostic coding assistant.
+  if (intent === 'PROJECT_GENERATION') {
     emit('status', { message: 'Building your project…' });
     const prompt = `# Role
 
