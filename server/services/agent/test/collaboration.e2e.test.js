@@ -81,7 +81,7 @@ const team = ({ pdf = PDF_WITH_VISUAL, plan } = {}) =>
     reply: (text) => {
       if (text.includes('You are the planner')) return plan ?? 'chat';
       if (text.includes('You decide whether a web search')) return '{"search": false}';
-      if (text.includes('You are an intent classifier')) return 'CODE_GENERATION';
+      if (text.includes('You are an intent classifier')) return 'PROJECT_GENERATION';
       if (text.includes("Omnexa AI's coding agent")) return PROJECT_JSON;
       if (text.includes("Omnexa AI's PDF agent")) return pdf;
       return 'chat';
@@ -165,6 +165,36 @@ test('a follow-up on a project modifies it instead of starting from nothing', as
   );
   assert.match(generation, /# Existing project/);
   assert.ok(generation.includes(CODE));
+});
+
+test('a single function in any language is answered by the assistant, not the project builder', async () => {
+  const model = createFakeModel({
+    reply: (text) => (text.includes('You are an intent classifier') ? 'CODE_GENERATION' : 'chat'),
+    words: ['```python\n', 'def multiply(a, b):\n    return a * b\n', '```\n', 'prints 42'],
+  });
+  const { events, model: used } = await run(
+    {
+      prompt:
+        'Write a tiny Python function named multiply that returns the product of two integers, with one example call.',
+      agent: 'coding',
+    },
+    { model, stored: [] },
+  );
+
+  const prompts = used.calls.filter((call) => typeof call === 'string');
+  assert.ok(
+    !prompts.some((call) => call.includes("Omnexa AI's coding agent")),
+    'the front-end project builder is not used for a single function',
+  );
+  const streamed = used.calls.find(Array.isArray);
+  assert.match(
+    streamed?.[0]?.content ?? '',
+    /Omnexa AI's coding assistant/,
+    'the language-agnostic assistant answers instead',
+  );
+  const done = events.find((event) => event.event === 'done').data.message;
+  assert.match(done.content, /def multiply/);
+  assert.ok(!done.artifacts?.length, 'no project artifact is created');
 });
 
 test('long conversations keep their early facts through a summary', async () => {
