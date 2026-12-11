@@ -1,109 +1,63 @@
+# One Render web service that runs the gateway, auth, chat and agent together
+# (see server/start-all.js). Render's free plan gives 750 instance hours a month
+# per workspace: one always-on service uses ~744, four would need ~2,976.
 services:
   - type: web
-    name: omnexa-gateway
+    name: omnexa-backend
     runtime: node
     plan: free
     region: oregon
     rootDir: server
+
     buildCommand: npm ci --omit=dev --no-audit --no-fund
-    startCommand: npm run start --workspace @omnexa/gateway
+    startCommand: node start-all.js
+
     healthCheckPath: /health
+
     envVars:
+      # General configuration
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Four services now share 512 MB: make Node collect garbage before Render kills the process.
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=400
+
+      # Shared internal authentication
       - fromGroup: omnexa-internal
+
+      # Frontend
       - key: CLIENT_URL
         sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: AUTH_SERVICE_URL
-        fromService:
-          name: omnexa-auth
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: CHAT_SERVICE_URL
-        fromService:
-          name: omnexa-chat
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: AGENT_SERVICE_URL
-        fromService:
-          name: omnexa-agent
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
 
-  - type: web
-    name: omnexa-auth
-    runtime: node
-    plan: free
-    region: oregon
-    rootDir: server
-    buildCommand: npm ci --omit=dev --no-audit --no-fund
-    startCommand: npm run start --workspace @omnexa/auth
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - fromGroup: omnexa-internal
+      # Database and caching
       - key: MONGODB_URI
         sync: false
       - key: REDIS_URL
         sync: false
+
+      # Internal service communication (loopback inside the one container)
+      - key: AUTH_SERVICE_URL
+        value: http://127.0.0.1:8001
+      - key: CHAT_SERVICE_URL
+        value: http://127.0.0.1:8002
+      - key: AGENT_SERVICE_URL
+        value: http://127.0.0.1:8003
+
+      # Firebase authentication
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
 
-  - type: web
-    name: omnexa-chat
-    runtime: node
-    plan: free
-    region: oregon
-    rootDir: server
-    buildCommand: npm ci --omit=dev --no-audit --no-fund
-    startCommand: npm run start --workspace @omnexa/chat
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - fromGroup: omnexa-internal
-      - key: MONGODB_URI
-        sync: false
-      - key: AGENT_SERVICE_URL
-        fromService:
-          name: omnexa-agent
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-
-  - type: web
-    name: omnexa-agent
-    runtime: node
-    plan: free
-    region: oregon
-    rootDir: server
-    buildCommand: npm ci --omit=dev --no-audit --no-fund
-    startCommand: npm run start --workspace @omnexa/agent
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - fromGroup: omnexa-internal
-      - key: CHAT_SERVICE_URL
-        fromService:
-          name: omnexa-chat
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: AUTH_SERVICE_URL
-        fromService:
-          name: omnexa-auth
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: MONGODB_URI
-        sync: false
+      # MongoDB RAG configuration
       - key: MONGODB_DATABASE
         value: omnexa-rag
       - key: MONGODB_COLLECTION
         value: documents
       - key: MONGODB_VECTOR_INDEX
         value: omnexa_documents_vector
+
+      # AI provider API keys
       - key: GOOGLE_API_KEY
         sync: false
       - key: GROQ_API_KEY
@@ -112,6 +66,8 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+
+      # Cloudinary
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

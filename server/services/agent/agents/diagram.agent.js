@@ -1,6 +1,7 @@
 import { getModel } from '../config/llmModels.js';
 import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
 import { researchBlock } from '../utils/research.js';
+import { contextBlocks } from '../utils/collaboration.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
 import { streamAnswer } from './streaming.js';
@@ -14,6 +15,7 @@ You are Omnexa AI's diagram agent. You turn the user's request into one clear Me
 - Reply with exactly one fenced code block tagged mermaid, then at most two sentences explaining what the diagram shows or any assumption you made.
 - Choose the diagram type that fits: flowchart, sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, gantt, mindmap, journey, or pie.
 - If the user asks to change an earlier diagram, return the full updated diagram.
+- If the user asks for a diagram of existing code, a project, a document or an earlier answer, base it on the actual content shown under "Earlier work" or "Team work", not on a generic guess.
 
 # Mermaid rules
 
@@ -34,7 +36,7 @@ export const diagramAgent = async (state, config) => {
   const llm = await getModel('diagram');
   const messages = [
     new SystemMessage(
-      `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}${researchBlock(state)}`,
+      `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}${researchBlock(state)}${contextBlocks(state)}`,
     ),
     ...toLangChainMessages(selectHistory(state.messages, { maxMessages: 8 })),
     new HumanMessage(state.prompt),

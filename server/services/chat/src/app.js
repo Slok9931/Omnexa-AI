@@ -17,6 +17,8 @@ const artifact = z
     title: text(500).optional(),
     format: z.string().max(20).optional(),
     url: z.string().url().optional(),
+    // Readable copy of a generated PDF / deck, kept so later turns can edit or reuse it.
+    source: text(60_000).optional(),
     files: z
       .array(z.object({ name: text(300), content: text(500_000) }))
       .max(60)

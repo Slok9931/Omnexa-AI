@@ -1,6 +1,7 @@
 import { getModel } from '../config/llmModels.js';
 import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
 import { fence } from '../utils/text.js';
+import { contextBlocks } from '../utils/collaboration.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
 import { streamAnswer } from './streaming.js';
@@ -80,7 +81,8 @@ export const chatAgent = async (state, config) => {
   const llm = await getModel('chat');
   const messages = [
     new SystemMessage(
-      buildSystemPrompt({ instructions: state.instructions, searchResults: state.searchResults }),
+      buildSystemPrompt({ instructions: state.instructions, searchResults: state.searchResults }) +
+        contextBlocks(state),
     ),
     ...toLangChainMessages(selectHistory(state.messages)),
     new HumanMessage(state.prompt),

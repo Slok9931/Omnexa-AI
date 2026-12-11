@@ -1,6 +1,7 @@
 import { StateGraph } from '@langchain/langgraph';
 import { agentState } from './state.js';
 import { router } from './router.js';
+import { advance, asStep, dispatch, finalize, memory, routeStep } from './orchestrator.js';
 import { chatAgent } from '../agents/chat.agent.js';
 import { searchAgent } from '../agents/search.agent.js';
 import { codingAgent } from '../agents/coding.agent.js';
@@ -25,32 +26,33 @@ const nodes = {
 };
 
 /**
- *   __start__ -> router -> { chat | search | image | rag }            (direct)
- *                        -> research -> { coding | pdf | ppt | diagram }   (silent web context first)
- *   search -> chat (answers from the retrieved sources); everything else ends.
+ *   __start__ -> memory -> router (the planner: one or more steps)
+ *             -> dispatch -> [research ->] agent -> advance -> dispatch ... -> finalize -> __end__
+ *
+ * Each step's output stays in the shared state, so a later agent (say the PDF
+ * writer) can use what an earlier one made (the code, the diagram, the search
+ * results). search is always followed by chat, which writes the cited answer.
+ * pdf / ppt / diagram / coding pass through a silent research step first.
  */
 export const buildGraph = () => {
   const workflow = new StateGraph(agentState)
+    .addNode('memory', memory)
     .addNode('router', router)
-    .addNode('research', researchAgent);
-  for (const id of AGENT_IDS) workflow.addNode(id, nodes[id]);
+    .addNode('dispatch', dispatch)
+    .addNode('research', researchAgent)
+    .addNode('advance', advance)
+    .addNode('finalize', finalize);
+  for (const id of AGENT_IDS) workflow.addNode(id, asStep(id, nodes[id]));
 
-  const target = (state) => (AGENT_IDS.includes(state.agent) ? state.agent : 'chat');
-
-  workflow.addEdge('__start__', 'router');
-  // pdf / ppt / diagram / coding pass through the silent research step first.
-  workflow.addConditionalEdges(
-    'router',
-    (state) => (RESEARCH_AGENTS.has(target(state)) ? 'research' : target(state)),
-    Object.fromEntries([...AGENT_IDS, 'research'].map((id) => [id, id])),
-  );
-  workflow.addConditionalEdges(
-    'research',
-    target,
-    Object.fromEntries([...RESEARCH_AGENTS].map((id) => [id, id])),
-  );
+  workflow.addEdge('__start__', 'memory');
+  workflow.addEdge('memory', 'router');
+  workflow.addEdge('router', 'dispatch');
+  workflow.addConditionalEdges('dispatch', routeStep, [...AGENT_IDS, 'research', 'finalize']);
+  workflow.addConditionalEdges('research', (state) => state.agent, [...RESEARCH_AGENTS]);
   workflow.addEdge('search', 'chat');
-  for (const id of AGENT_IDS.filter((agent) => agent !== 'search')) workflow.addEdge(id, '__end__');
+  for (const id of AGENT_IDS.filter((agent) => agent !== 'search')) workflow.addEdge(id, 'advance');
+  workflow.addEdge('advance', 'dispatch');
+  workflow.addEdge('finalize', '__end__');
 
   return workflow.compile();
 };

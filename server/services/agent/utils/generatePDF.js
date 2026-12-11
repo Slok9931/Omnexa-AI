@@ -58,6 +58,8 @@ const toWinAnsi = (text) =>
 
 const sanitize = (value) => {
   if (typeof value === "string") return toWinAnsi(value);
+  // Image bytes must pass through untouched.
+  if (Buffer.isBuffer(value)) return value;
   if (Array.isArray(value)) return value.map(sanitize);
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitize(item)]));
@@ -210,6 +212,11 @@ const toBlocks = (section) => {
     const chart = normalizeChart(section.chart);
     if (chart) blocks.push({ type: "chart", chart: sanitize(chart) });
   }
+  (section.images || []).forEach((item) => {
+    if (item?.buffer) blocks.push({ type: "image", buffer: item.buffer, caption: item.caption });
+    // A diagram that could not be drawn keeps its source, so nothing is lost.
+    else if (item?.code) blocks.push({ type: "diagramSource", code: item.code, caption: item.caption });
+  });
 
   return blocks;
 };
@@ -682,6 +689,58 @@ const signatures = (ctx, people) => {
   doc.x = LEFT;
 };
 
+const FIGURE_MAX_HEIGHT = 330;
+const FIGURE_CAPTION_SIZE = 9;
+
+const openImage = (doc, buffer) => {
+  try {
+    return doc.openImage(buffer);
+  } catch {
+    return null;
+  }
+};
+
+// Fit inside the text column and a maximum height, never blowing small images up past 1.5x.
+const figureSize = (image) => {
+  const scale = Math.min(CONTENT_WIDTH / image.width, FIGURE_MAX_HEIGHT / image.height, 1.5);
+  return { width: image.width * scale, height: image.height * scale };
+};
+
+const figureHeight = (ctx, block) => {
+  const image = openImage(ctx.doc, block.buffer);
+  return image ? figureSize(image).height + (block.caption ? 30 : 16) : 0;
+};
+
+const figure = (ctx, block) => {
+  const { doc, fonts } = ctx;
+  const image = openImage(doc, block.buffer);
+  if (!image) return;
+  const { width, height } = figureSize(image);
+  const captionHeight = block.caption
+    ? (doc.font(fonts.italic).fontSize(FIGURE_CAPTION_SIZE), doc.heightOfString(block.caption, { width: CONTENT_WIDTH }) + 6)
+    : 0;
+
+  ensure(ctx, height + captionHeight + 22);
+  const y = doc.y + 4;
+  const x = LEFT + (CONTENT_WIDTH - width) / 2;
+  doc.save().roundedRect(x - 6, y - 6, width + 12, height + 12, 3).lineWidth(0.5).strokeColor(COLORS.rule).stroke().restore();
+  doc.image(block.buffer, x, y, { width, height });
+  doc.x = LEFT;
+  doc.y = y + height + 12;
+
+  if (block.caption) {
+    setFill(ctx, COLORS.muted);
+    doc.font(fonts.italic).fontSize(FIGURE_CAPTION_SIZE).text(block.caption, LEFT, doc.y, { width: CONTENT_WIDTH, align: "center" });
+    doc.x = LEFT;
+  }
+  doc.y += 14;
+};
+
+const diagramSource = (ctx, block) => {
+  if (block.caption) paragraph(ctx, `*${block.caption}*`);
+  codeBlock(ctx, block.code);
+};
+
 const renderBlock = (ctx, block) => {
   switch (block?.type) {
     case "bullets":
@@ -699,6 +758,12 @@ const renderBlock = (ctx, block) => {
     case "chart":
       drawChart(ctx, block.chart, { left: LEFT, width: CONTENT_WIDTH, ensure, colors: COLORS });
       break;
+    case "image":
+      figure(ctx, block);
+      break;
+    case "diagramSource":
+      diagramSource(ctx, block);
+      break;
     case "code":
       codeBlock(ctx, block.text);
       break;
@@ -715,6 +780,11 @@ const renderSection = (ctx, section) => {
   // fit on this page, start the section on a new page instead of stranding it.
   const chartBlock = section.blocks.find((block) => block.type === "chart");
   if (chartBlock && !isAtTop(ctx.doc)) ensure(ctx, 110 + chartHeight(chartBlock.chart));
+  // A heading must not be stranded above a picture that moves to the next page.
+  const pictureBlock = section.blocks.find((block) => block.type === "image");
+  if (pictureBlock && !chartBlock && section.blocks[0] === pictureBlock && !isAtTop(ctx.doc)) {
+    ensure(ctx, 80 + figureHeight(ctx, pictureBlock));
+  }
   if (section.heading) sectionHeading(ctx, section);
   section.blocks.forEach((block) => renderBlock(ctx, block));
   section.children.forEach((child) => renderSection(ctx, child));

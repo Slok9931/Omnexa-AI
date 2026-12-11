@@ -3,7 +3,8 @@ import { getModel } from '../config/llmModels.js';
 import { composePrompt } from '../utils/prompt.js';
 import { contentToText, truncate } from '../utils/text.js';
 
-const HISTORY_FETCH_LIMIT = 40;
+// Enough that the memory step can fold older turns into a summary instead of losing them.
+const HISTORY_FETCH_LIMIT = 80;
 const FALLBACK_TITLE_CHARS = 40;
 
 /**
@@ -91,7 +92,7 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
         // The signal is passed via `configurable` only. Handing it to LangGraph
         // itself would abort the whole run and discard the partial answer;
         // nodes observe it and return what they have so far instead.
-        { configurable: { emit, signal, documents } },
+        { configurable: { emit, signal, documents }, recursionLimit: 60 },
       );
     } catch (error) {
       if (signal?.aborted) return { aborted: true };

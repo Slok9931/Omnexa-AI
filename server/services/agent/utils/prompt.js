@@ -27,9 +27,18 @@ export const selectHistory = (
   messages = [],
   { maxMessages = MAX_HISTORY_MESSAGES, budget = HISTORY_CHAR_BUDGET } = {},
 ) => {
+  // Pinned messages (the rolling summary of older turns) are never dropped.
+  const pinned = messages
+    .filter((message) => message.pinned)
+    .map((message) => ({ role: message.role, content: message.content }));
+  const pinnedSize = pinned.reduce((sum, message) => sum + message.content.length, 0);
+
   const selected = [];
-  let used = 0;
-  for (const message of [...messages].reverse().slice(0, maxMessages)) {
+  let used = pinnedSize;
+  for (const message of messages
+    .filter((m) => !m.pinned)
+    .reverse()
+    .slice(0, maxMessages)) {
     const body = composePrompt(
       truncate(message.content ?? '', MAX_MESSAGE_CHARS),
       (message.attachments ?? [])
@@ -40,7 +49,7 @@ export const selectHistory = (
     used += body.length;
     selected.unshift({ role: message.role, content: body });
   }
-  return selected;
+  return [...pinned, ...selected];
 };
 
 export const toLangChainMessages = (history) =>
@@ -50,12 +59,13 @@ export const toLangChainMessages = (history) =>
       message.role === 'user' ? new HumanMessage(message.content) : new AIMessage(message.content),
     );
 
-/** Plain-text transcript for the JSON-generating agents (pdf, ppt). */
-export const historyAsText = (messages = [], limit = 10) =>
-  messages
-    .slice(-limit)
-    .map((message) => `${message.role}: ${truncate(message.content ?? '', 2_000)}`)
-    .join('\n') || 'No earlier messages.';
+/** Plain-text transcript for the JSON-generating agents (pdf, ppt). The pinned summary always leads. */
+export const historyAsText = (messages = [], limit = 10) => {
+  const line = (message) => `${message.role}: ${truncate(message.content ?? '', 2_000)}`;
+  const pinned = messages.filter((message) => message.pinned);
+  const recent = messages.filter((message) => !message.pinned).slice(-limit);
+  return [...pinned, ...recent].map(line).join('\n') || 'No earlier messages.';
+};
 
 export const customInstructionsBlock = (instructions) =>
   instructions?.trim()

@@ -1,5 +1,6 @@
 import pptxgen from "pptxgenjs";
 import { CHART_COLORS, normalizeChart } from "./charts.js";
+import { detectImageType, imageSize } from "./visuals.js";
 
 const BRAND = "Omnexa AI";
 const COLORS = { dark: "1E1B4B", ink: "111827", body: "334155", muted: "94A3B8", accent: "4F46E5", highlight: "F59E0B", paper: "F8FAFC", rule: "E2E8F0", white: "FFFFFF" };
@@ -104,14 +105,37 @@ const addChart = (ppt, slide, chart, box) => {
     }
 }
 
+// A picture (diagram or illustration), fitted inside the box without distortion.
+const addPicture = (slide, picture, box) => {
+    const type = detectImageType(picture.buffer);
+    const size = imageSize(picture.buffer);
+    if (!type || !size) return;
+    const hasCaption = Boolean(picture.caption);
+    const inner = { x: box.x + 0.15, y: box.y + 0.15, w: box.w - 0.3, h: box.h - 0.3 - (hasCaption ? 0.35 : 0) };
+    const scale = Math.min(inner.w / size.width, inner.h / size.height);
+    const w = size.width * scale;
+    const h = size.height * scale;
+
+    slide.addShape("rect", { ...box, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
+    slide.addImage({
+        data: `image/${type};base64,${picture.buffer.toString("base64")}`,
+        x: inner.x + (inner.w - w) / 2, y: inner.y + (inner.h - h) / 2, w, h,
+    });
+    if (hasCaption) {
+        slide.addText(picture.caption, { x: box.x + 0.15, y: box.y + box.h - 0.42, w: box.w - 0.3, h: 0.3, margin: 0, fontSize: 10, italic: true, color: COLORS.muted, align: "center" });
+    }
+}
+
 const addContentSlide = (ppt, spec, number, total) => {
     const { title, points } = spec;
     const items = [points].flat().filter(Boolean).map(String);
     // A chart the model got wrong is dropped; the slide still shows its points.
     const chart = normalizeChart(spec.chart);
+    // A picture only shows when the slide has no chart; the first usable image wins.
+    const picture = chart ? null : (spec.images || []).find((item) => item?.buffer && detectImageType(item.buffer));
 
     for (let start = 0, first = true; first || start < items.length; first = false) {
-        const withChart = Boolean(chart) && first;
+        const withChart = Boolean(chart || picture) && first;
         const slide = ppt.addSlide();
         slide.background = { color: COLORS.paper };
         const heading = title || "Overview";
@@ -134,9 +158,11 @@ const addContentSlide = (ppt, spec, number, total) => {
                 slide.addShape("rect", { x: card.x, y: card.y, w: 0.09, h: card.h, fill: { color: i % 2 ? COLORS.highlight : COLORS.accent } });
                 slide.addText(text, { x: card.x + 0.25, y: card.y + 0.1, w: card.w - 0.4, h: card.h - 0.2, fontSize: 16, color: COLORS.body, align: "left", valign: "middle", fit: "shrink" });
             });
-            addChart(ppt, slide, chart, { x: 5.4, y: 2.2, w: 7.13, h: 4.4 });
+            if (chart) addChart(ppt, slide, chart, { x: 5.4, y: 2.2, w: 7.13, h: 4.4 });
+            else addPicture(slide, picture, { x: 5.4, y: 2.2, w: 7.13, h: 4.4 });
         } else if (withChart) {
-            addChart(ppt, slide, chart, { x: 0.8, y: 2.2, w: 11.73, h: 4.4 });
+            if (chart) addChart(ppt, slide, chart, { x: 0.8, y: 2.2, w: 11.73, h: 4.4 });
+            else addPicture(slide, picture, { x: 0.8, y: 2.2, w: 11.73, h: 4.4 });
         } else {
             getCards(chunk.length).forEach((card, i) => {
                 slide.addShape("rect", { ...card, fill: { color: COLORS.white }, line: { color: COLORS.rule, width: 1 } });
