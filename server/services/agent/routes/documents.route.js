@@ -11,5 +11,6 @@ export const createDocumentsRouter = (controller, { maxMb }) =>
       validate({ body: schemas.conversation }),
       controller.upload,
     )
+    .get('/documents/:id/pdf', validate({ params: schemas.documentParams }), controller.pdf)
     .delete('/documents/:id', validate({ params: schemas.documentParams }), controller.remove)
     .delete('/documents', validate({ query: schemas.conversation }), controller.removeConversation);

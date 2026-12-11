@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { FileText, Loader2, X } from "lucide-react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useDocuments } from "../hooks/useDocuments";
 import ConfirmDialog from "./ConfirmDialog";
+import { showPdfArtifact } from "../utils/pdfArtifact";
 
 /** The PDFs indexed in this conversation (and the one currently being indexed). */
 function DocumentChips() {
   const { items, uploading } = useSelector((state) => state.document);
+  const artifacts = useSelector((state) => state.message.artifacts);
+  const dispatch = useDispatch();
   const { remove } = useDocuments();
   const [pendingDelete, setPendingDelete] = useState(null);
+  const openPdf = (document) => {
+    showPdfArtifact({ id: document.id, filename: document.filename, artifacts, dispatch });
+  };
   if (!items.length && !uploading) return null;
 
   return (
@@ -20,7 +26,9 @@ function DocumentChips() {
             className="flex max-w-full items-center gap-2 rounded-lg border border-indigo-400/25 bg-indigo-500/10 py-1 pl-2.5 pr-1 text-xs text-indigo-100"
           >
             <FileText size={13} aria-hidden="true" className="shrink-0 text-indigo-300" />
-            <span className="truncate">{document.filename}</span>
+            <button type="button" onClick={() => openPdf(document)} className="min-w-0 cursor-pointer truncate text-left hover:text-white focus:outline-none focus-visible:underline" title={`Open ${document.filename}`}>
+              {document.filename}
+            </button>
             <span className="shrink-0 text-indigo-300/70">
               {document.pages} {document.pages === 1 ? "page" : "pages"}
             </span>

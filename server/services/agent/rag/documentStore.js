@@ -15,10 +15,10 @@ const toChunk = (document) => ({
  * Per-user, per-conversation PDF chunks in MongoDB Atlas Vector Search.
  * Ownership fields are stored at the document root for mandatory pre-filters.
  */
-export const createDocumentStore = ({ embeddings, collection, vectorIndex = VECTOR_INDEX }) => {
+export const createDocumentStore = ({ embeddings, collection, fileCollection, vectorIndex = VECTOR_INDEX }) => {
   return {
     /** @returns the stored document's summary */
-    async ingest({ userId, conversationId, filename, size, totalPages, chunks }) {
+    async ingest({ userId, conversationId, filename, size, totalPages, chunks, pdfBuffer }) {
       const documentId = randomUUID();
       const uploadedAt = new Date().toISOString();
       const vectors = await embeddings.embedDocuments(chunks.map(({ pageContent }) => pageContent));
@@ -42,8 +42,20 @@ export const createDocumentStore = ({ embeddings, collection, vectorIndex = VECT
 
       try {
         await collection.insertMany(documents);
+        if (fileCollection && pdfBuffer) {
+          await fileCollection.insertOne({
+            userId,
+            conversationId,
+            documentId,
+            filename,
+            contentType: 'application/pdf',
+            data: pdfBuffer,
+            uploadedAt,
+          });
+        }
       } catch (error) {
         await collection.deleteMany({ userId, documentId }).catch(() => {});
+        await fileCollection?.deleteMany({ userId, documentId }).catch(() => {});
         throw error;
       }
       return {
@@ -85,6 +97,15 @@ export const createDocumentStore = ({ embeddings, collection, vectorIndex = VECT
     },
 
     count: ({ userId, conversationId }) => collection.countDocuments({ userId, conversationId }),
+
+    async getPdf({ userId, documentId }) {
+      if (!fileCollection) return null;
+      const file = await fileCollection.findOne(
+        { userId, documentId },
+        { projection: { _id: 0, filename: 1, contentType: 1, data: 1 } },
+      );
+      return file;
+    },
 
     /** Similarity search, always restricted to this user's conversation. */
     async search({ userId, conversationId, query, k = 6 }) {
@@ -130,8 +151,17 @@ export const createDocumentStore = ({ embeddings, collection, vectorIndex = VECT
       return documents.map(toChunk);
     },
 
-    removeDocument: ({ userId, documentId }) => collection.deleteMany({ userId, documentId }),
-    removeConversation: ({ userId, conversationId }) =>
-      collection.deleteMany({ userId, conversationId }),
+    async removeDocument({ userId, documentId }) {
+      await Promise.all([
+        collection.deleteMany({ userId, documentId }),
+        fileCollection?.deleteMany({ userId, documentId }),
+      ]);
+    },
+    async removeConversation({ userId, conversationId }) {
+      await Promise.all([
+        collection.deleteMany({ userId, conversationId }),
+        fileCollection?.deleteMany({ userId, conversationId }),
+      ]);
+    },
   };
 };

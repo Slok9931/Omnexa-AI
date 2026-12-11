@@ -14,6 +14,8 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import CopyButton from "./CopyButton";
+import InfinityLoader from "./InfinityLoader";
+import api from "../utils/axios";
 import {
   buildPreviewDocument,
   createZipBlob,
@@ -216,11 +218,48 @@ function EmptyState() {
   );
 }
 
-function PdfPreview({ url, title }) {
+function PdfPreview({ url, title, page = 1 }) {
+  const [pdfResult, setPdfResult] = useState({ key: null, url: null, failed: false });
+  const [retry, setRetry] = useState(0);
+  const requestKey = `${url}:${retry}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl;
+    api.get(url, { responseType: "blob" })
+      .then(({ data }) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(data);
+        setPdfResult({ key: requestKey, url: objectUrl, failed: false });
+      })
+      .catch(() => {
+        if (!cancelled) setPdfResult({ key: requestKey, url: null, failed: true });
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, retry, requestKey]);
+
+  const currentResult = pdfResult.key === requestKey ? pdfResult : null;
+
+  if (currentResult?.failed) {
+    return (
+      <div role="alert" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-sm text-slate-300">This PDF couldn’t be loaded. Try uploading it again.</p>
+        <button type="button" onClick={() => setRetry((value) => value + 1)} className="cursor-pointer rounded-lg bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/12 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (!currentResult?.url) return <div className="flex min-h-0 flex-1 items-center justify-center"><InfinityLoader label={`Loading ${title || "PDF"}…`} centered /></div>;
+
   return (
     <iframe
       title={`${title || "PDF document"} preview`}
-      src={url}
+      src={`${currentResult.url}#page=${page}&view=FitH`}
       className="min-h-0 flex-1 border-0 bg-white"
     />
   );
@@ -345,12 +384,14 @@ function Artifact() {
   };
 
   return (
+    <>
+    {!collapsed && <button type="button" aria-label="Close artifact preview" onClick={() => setCollapsed(true)} className="fixed inset-0 z-30 cursor-default bg-black/60 lg:hidden" />}
     <aside
       ref={asideRef}
-      style={!collapsed && width ? { width } : undefined}
-      className={`relative hidden h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-white/8 bg-[#0d0f14] lg:flex ${
+      style={!collapsed && width ? { width: `min(${width}px, 100vw)` } : undefined}
+      className={`fixed inset-y-0 right-0 z-40 flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-white/8 bg-[#0d0f14] ${
         dragging ? "select-none" : "transition-[width] duration-200 motion-reduce:transition-none"
-      } ${collapsed ? "w-14" : "w-[clamp(380px,42%,720px)] min-w-95 max-w-[70%]"}`}
+      } ${collapsed ? "hidden w-14 lg:static lg:flex" : "w-full shadow-2xl lg:static lg:w-[clamp(380px,42%,720px)] lg:min-w-95 lg:max-w-[70%]"}`}
     >
       {!collapsed && (
         <div
@@ -421,7 +462,7 @@ function Artifact() {
         (!hasArtifactContent ? (
           <EmptyState />
         ) : isPdfArtifact ? (
-          <PdfPreview url={artifact.url} title={artifact.title} />
+          <PdfPreview url={artifact.url} title={artifact.title} page={artifact.page} />
         ) : isPptArtifact ? (
           <PptPreview url={artifact.url} title={artifact.title} />
         ) : showPreview ? (
@@ -487,6 +528,7 @@ function Artifact() {
           </div>
         ))}
     </aside>
+    </>
   );
 }
 

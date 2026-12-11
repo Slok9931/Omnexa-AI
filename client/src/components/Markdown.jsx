@@ -1,4 +1,4 @@
-import { memo, Children, isValidElement } from "react";
+import { memo, Children, isValidElement, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -159,15 +159,41 @@ const components = {
 const remarkPlugins = [remarkGfm];
 const rehypePlugins = [[rehypeHighlight, { ignoreMissing: true }]];
 
-function MarkdownRenderer({ content = "" }) {
+function MarkdownRenderer({ content = "", sources = [], onCitation }) {
+  const citationContent = useMemo(
+    () => content.replace(/(?<![\w`])\[(\d+)\](?!\s*\()/g, (marker, value) => {
+      const source = sources[Number(value) - 1];
+      return source?.documentId ? `[${value}](#source-${value})` : marker;
+    }),
+    [content, sources],
+  );
+  const markdownComponents = useMemo(() => ({
+    ...components,
+    a: ({ node, href = "", ...props }) => {
+      const citation = /^#source-(\d+)$/.exec(href);
+      if (citation) {
+        return (
+          <button
+            type="button"
+            onClick={() => onCitation?.(sources[Number(citation[1]) - 1])}
+            className="cursor-pointer rounded-sm font-medium text-indigo-300 underline decoration-indigo-400/40 underline-offset-4 hover:text-indigo-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          >
+            {props.children}
+          </button>
+        );
+      }
+      return components.a({ node, href, ...props });
+    },
+  }), [onCitation, sources]);
+
   return (
     <div className="min-w-0 wrap-break-word text-[15px] leading-7 text-slate-200 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
-        components={components}
+        components={markdownComponents}
       >
-        {content}
+        {citationContent}
       </ReactMarkdown>
     </div>
   );

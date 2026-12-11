@@ -5,6 +5,8 @@ import CopyButton from "./CopyButton";
 import SourceList from "./SourceList";
 import { getAgent } from "../utils/agents";
 import InfinityLoader from "./InfinityLoader";
+import { useDispatch, useSelector } from "react-redux";
+import { showPdfArtifact } from "../utils/pdfArtifact";
 
 function Avatar() {
   return (
@@ -135,6 +137,9 @@ function MessageBubble({
   onRegenerate,
   onFeedback,
 }) {
+  const dispatch = useDispatch();
+  const artifacts = useSelector((state) => state.message.artifacts);
+  const documents = useSelector((state) => state.document.items);
   const isUser = role === "user";
   const [lightBox, setLightBox] = useState(null);
   const [failedImages, setFailedImages] = useState(() => new Set());
@@ -189,7 +194,18 @@ function MessageBubble({
           onOpen={setLightBox}
           onError={handleImageError}
         />
-        {showTyping ? <InfinityLoader label="Working on your request…" size="sm" className="py-2" /> : hasText && <Markdown content={content} />}
+        {showTyping ? <InfinityLoader label="Working on your request…" size="sm" className="py-2" /> : hasText && (
+          <Markdown
+            content={content}
+            sources={sources}
+            onCitation={(source) => {
+              if (!source?.documentId) return;
+              const document = documents.find((item) => item.id === source.documentId);
+              const title = document?.filename || source.title?.replace(/\s*·\s*p\.\s*\d+\s*$/, "") || "Uploaded PDF";
+              showPdfArtifact({ id: source.documentId, filename: title, page: source.page || 1, artifacts, dispatch });
+            }}
+          />
+        )}
         <SourceList sources={sources} />
         {partial && !isStreaming && <p className="mt-2 text-xs text-slate-500">Response stopped.</p>}
         {hasText && !isStreaming && (

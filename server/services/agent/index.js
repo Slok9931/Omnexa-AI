@@ -33,6 +33,7 @@ if (config.GOOGLE_API_KEY && config.MONGODB_URI) {
         model: config.EMBEDDING_MODEL,
       }),
       collection: mongoConnection.db.collection(config.MONGODB_COLLECTION),
+      fileCollection: mongoConnection.db.collection(`${config.MONGODB_COLLECTION}_files`),
       vectorIndex: config.MONGODB_VECTOR_INDEX,
     });
   } catch (error) {

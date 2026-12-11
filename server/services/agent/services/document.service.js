@@ -64,11 +64,13 @@ export const createDocumentService = ({ store, chatClient, limits }) => {
         size: file.size,
         totalPages,
         chunks,
+        pdfBuffer: file.buffer,
       });
     },
 
     list: ({ userId, conversationId }) => (store ? store.list({ userId, conversationId }) : []),
     count: ({ userId, conversationId }) => (store ? store.count({ userId, conversationId }) : 0),
+    getPdf: ({ userId, documentId }) => requireStore().getPdf({ userId, documentId }),
     search: (params) => requireStore().search(params),
     remove: ({ userId, documentId }) => requireStore().removeDocument({ userId, documentId }),
     removeConversation: ({ userId, conversationId }) =>
