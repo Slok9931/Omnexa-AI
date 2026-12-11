@@ -1,16 +1,61 @@
-# React + Vite
+# Omnexa AI client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The web app. A single chat box routes each request to a specialist agent, and
+answers can carry artifacts: generated files, diagrams, PDFs, decks and images.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 with Vite
+- Redux Toolkit for session, conversation, message and UI state
+- Tailwind CSS v4 (through `@tailwindcss/vite`)
+- Firebase Authentication with Google sign-in
+- `react-markdown` with `remark-gfm` and `rehype-highlight`; Mermaid is loaded on
+  demand the first time a diagram appears
 
-## React Compiler
+## Run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The app talks to the API gateway, so start the backend first (see the root
+README). Then:
 
-## Expanding the ESLint configuration
+```bash
+npm ci
+cp .env.example .env     # fill in VITE_SERVER_URL and the Firebase web config
+npm run dev              # http://localhost:5173
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+`VITE_SERVER_URL` defaults to `http://localhost:8000`. The Firebase values are
+public identifiers from the Firebase console; only `VITE_FIREBASE_API_KEY` is
+required, the rest fall back to the original project's defaults.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | ESLint, including the React hooks rules |
+| `npm test` | Vitest suite (SSE parser, API errors, grouping, attachments, slices) |
+
+## Layout
+
+```
+src/
+  components/   chat surface, markdown and mermaid rendering, artifact panel, sidebar
+  pages/        Home (shell) and LoginPage
+  features/     API calls: session, conversations, messages, preferences
+  redux/        slices for user, conversations, messages, ui
+  hooks/        chat streaming, hotkeys
+  utils/        SSE parser, axios instance, artifact helpers
+```
+
+Chat streaming is Server-Sent Events: `hooks/useChatStream` reads the stream and
+dispatches deltas, so the reducer stays the single source of truth for a message
+that is still arriving.
+
+## Notes
+
+- The production build is served by Vercel; `vercel.json` holds the SPA rewrite.
+- Node 22 is what CI, both Dockerfiles and Render use. `npm ci` prints an
+  EBADENGINE warning from Firebase, which declares Node 24.12 or newer; the app
+  builds, tests and runs on 22.
