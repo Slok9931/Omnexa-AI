@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "/__/auth/(.*)",
+      "dest": "https://omnexa-ai-ab893.firebaseapp.com/__/auth/$1"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "${BACKEND_URL}/$1",
       "env": ["BACKEND_URL"]

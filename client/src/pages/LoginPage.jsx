@@ -121,7 +121,7 @@ const DETAILS = [
 
 function LandingContent() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-24 px-6 pt-8 pb-32 sm:px-10 sm:pt-10 lg:max-w-3xl lg:gap-32 lg:px-14 lg:pb-24">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-24 px-6 pt-8 pb-32 sm:px-10 sm:pt-10 lg:max-w-3xl lg:gap-32 lg:px-14 lg:pb-24 scrollbar-none [&::-webkit-scrollbar]:hidden">
       {/* Hero */}
       <section className="flex flex-col gap-10 pt-6 sm:pt-10" aria-labelledby="hero-title">
         <img src="/Name.png" alt="Omnexa AI" className="h-12 w-auto self-start sm:h-14" />
@@ -252,8 +252,7 @@ function LoginPage({ onSignIn, isSigningIn }) {
       <main
         id="landing"
         tabIndex={-1}
-        className="relative lg:h-full lg:w-[58%] lg:overflow-y-auto lg:overscroll-contain"
-        style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(124,92,255,0.35) transparent" }}
+        className="relative lg:h-full lg:w-[58%] lg:overflow-y-auto lg:overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
         <div
           aria-hidden="true"

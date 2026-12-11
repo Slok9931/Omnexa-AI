@@ -8,7 +8,7 @@ const env = import.meta.env;
 // project's values remain the fallback so existing setups keep working.
 const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || "omnexa-ai-ab893.firebaseapp.com",
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || "omnexa-ai-iota.vercel.app",
   projectId: env.VITE_FIREBASE_PROJECT_ID || "omnexa-ai-ab893",
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || "omnexa-ai-ab893.firebasestorage.app",
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || "324777755874",
