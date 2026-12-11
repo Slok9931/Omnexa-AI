@@ -66,7 +66,7 @@ function ConversationItem({ conversation, selected, collapsed, onSelect, onRenam
             onClick={onSelect}
             onDoubleClick={startEditing}
             aria-current={selected ? "true" : undefined}
-            className={`min-w-0 flex-1 cursor-pointer line-clamp-2 bg-transparent text-left text-[13px] font-medium focus:outline-none focus-visible:underline lg:group-hover:pr-20 lg:group-hover:line-clamp-1 lg:group-focus-within:pr-20 lg:group-focus-within:line-clamp-1 ${selected ? "text-slate-100" : "text-slate-300"}`}
+            className={`min-w-0 flex-1 truncate cursor-pointer line-clamp-2 bg-transparent text-left text-[13px] font-medium focus:outline-none focus-visible:underline lg:group-hover:pr-20 lg:group-hover:line-clamp-1 lg:group-focus-within:pr-20 lg:group-focus-within:line-clamp-1 ${selected ? "text-slate-100" : "text-slate-300"}`}
           >
             {conversation.title}
           </button>
