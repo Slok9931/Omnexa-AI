@@ -92,7 +92,11 @@ const fetchVendorPage = async (url, signal) => {
       .replace(/&amp;/g, '&')
       .replace(/\s+/g, ' ')
       .trim();
-    return text.slice(0, MAX_CHARS * 2);
+    // Start at the first version number so the prompt opens with the fact
+    // instead of a screen of navigation links.
+    const first = text.search(/\b\d+\.\d+(?:\.\d+)?\b/);
+    const from = first > 200 ? first - 200 : 0;
+    return text.slice(from, from + MAX_CHARS);
   } catch {
     return '';
   }
