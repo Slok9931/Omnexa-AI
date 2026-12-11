@@ -109,7 +109,7 @@ function ChatInput() {
         }}
         className={`mx-auto flex max-w-4xl flex-col gap-2 rounded-2xl border px-4 pb-3 pt-3.5 transition-colors ${dragging ? "border-indigo-400/60 bg-indigo-500/8" : "border-white/7 bg-white/3"}`}
       >
-        <div role="group" aria-label="Agent" className="flex w-full gap-2 overflow-x-auto pr-2 pb-0.5 scrollbar-none [&::-webkit-scrollbar]:hidden">
+        <div role="group" aria-label="Agent" className="flex w-full flex-wrap gap-2 pb-0.5">
           {AGENTS.map((agent) => (
             <button
               key={agent.id}
