@@ -197,7 +197,7 @@ const main = async () => {
     if (!STATE_FILE) return;
     await writeFile(
       STATE_FILE,
-      `${JSON.stringify({ baseUrl: BASE, account: me.email ?? null, conversationId, document, results: [...done.values()] }, null, 2)}\n`,
+      `${JSON.stringify({ baseUrl: BASE, conversationId, document, results: [...done.values()] }, null, 2)}\n`,
     );
   };
 
@@ -238,7 +238,6 @@ const main = async () => {
   const run = {
     runAt: new Date().toISOString(),
     baseUrl: BASE,
-    account: me.email ?? null,
     conversationId,
     document: { filename: document.filename, pages: document.pages, chunks: document.chunks },
     totals,

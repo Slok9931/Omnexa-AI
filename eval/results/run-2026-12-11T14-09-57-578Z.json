@@ -1,7 +1,6 @@
 {
   "runAt": "2026-12-11T14:09:57.578Z",
   "baseUrl": "https://omnexa-ai-iota.vercel.app/api",
-  "account": "sloktulsyan@gmail.com",
   "conversationId": "6b1c01af6bc8d2c389f404fb",
   "document": {
     "filename": "sample-document.pdf",

@@ -2,10 +2,11 @@
   "name": "omnexa-server",
   "version": "2.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Omnexa AI backend: API gateway plus auth, chat and agent microservices",
   "type": "module",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22"
   },
   "workspaces": [
     "gateway",

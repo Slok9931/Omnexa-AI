@@ -31,36 +31,41 @@ function Sidebar() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState({ query: "", list: null });
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [loadingConversations, setLoadingConversations] = useState(false);
-  const [searching, setSearching] = useState(false);
+  // Both loading flags are derived from what has actually settled, so neither
+  // effect below has to write state synchronously.
+  const [loadedFor, setLoadedFor] = useState(null);
+  const loadingConversations = Boolean(user?._id) && loadedFor !== user._id;
 
   const fail = (error) => dispatch(pushToast({ type: "error", message: toApiError(error).message }));
 
   useEffect(() => {
-    setLoadingConversations(true);
+    let cancelled = false;
     getConversations()
-      .then((list) => dispatch(setConversations(list)))
-      .catch(fail)
-      .finally(() => setLoadingConversations(false));
+      .then((list) => !cancelled && dispatch(setConversations(list)))
+      .catch((error) => !cancelled && fail(error))
+      .finally(() => {
+        if (!cancelled) setLoadedFor(user?._id ?? null);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
 
   // Server-side search (titles and message text), debounced.
   const trimmedQuery = query.trim();
   const results = trimmedQuery ? search.list : null;
+  const searching = Boolean(trimmedQuery) && search.query !== trimmedQuery;
 
   useEffect(() => {
-    if (!trimmedQuery) {
-      setSearching(false);
-      return undefined;
-    }
+    if (!trimmedQuery) return undefined;
     let cancelled = false;
     const timer = setTimeout(() => {
-      setSearching(true);
       getConversations(trimmedQuery)
         .then((list) => !cancelled && setSearch({ query: trimmedQuery, list }))
-        .catch((error) => !cancelled && fail(error))
-        .finally(() => !cancelled && setSearching(false));
+        .catch((error) => {
+          if (cancelled) return;
+          fail(error);
+          // Settle the query so the spinner stops; the list stays as it was.
+          setSearch({ query: trimmedQuery, list: null });
+        });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;

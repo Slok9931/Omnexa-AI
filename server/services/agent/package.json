@@ -27,6 +27,7 @@
     "pptxgenjs": "^4.0.1"
   },
   "private": true,
+  "license": "MIT",
   "devDependencies": {
     "nodemon": "^3.1.9"
   }

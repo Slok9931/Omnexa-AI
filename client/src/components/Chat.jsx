@@ -16,13 +16,20 @@ function Chat() {
   const dispatch = useDispatch();
   const store = useStore();
   const selectedConversationId = useSelector((state) => state.conversation.selectedConversation?._id);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  const loadedFor = useSelector((state) => state.message.loadedFor);
+  // Which conversation's fetch has already settled. The spinner is derived from
+  // that instead of being flipped inside the effect, so it can never outlive the
+  // request and the effect never writes state during its own body.
+  const [settledFor, setSettledFor] = useState(null);
+  const loadingMessages =
+    Boolean(selectedConversationId) &&
+    loadedFor !== selectedConversationId &&
+    settledFor !== selectedConversationId;
 
   useEffect(() => {
     // A conversation that was just created by sending a message is already
     // "loaded" (its messages are live in the store); reloading would wipe them.
     if (selectedConversationId && store.getState().message.loadedFor === selectedConversationId) {
-      setLoadingMessages(false);
       return undefined;
     }
 
@@ -32,11 +39,7 @@ function Chat() {
     dispatch(setArtifacts([]));
     dispatch(setLoadedFor(null));
     dispatch(resetDocuments());
-    if (!selectedConversationId) {
-      setLoadingMessages(false);
-      return undefined;
-    }
-    setLoadingMessages(true);
+    if (!selectedConversationId) return undefined;
 
     let cancelled = false;
     getMessages(selectedConversationId)
@@ -49,7 +52,9 @@ function Chat() {
         if (artifacts.length > 0) dispatch(openArtifact(artifacts.at(-1).id));
       })
       .catch((error) => !cancelled && dispatch(pushToast({ type: "error", message: toApiError(error).message })))
-      .finally(() => !cancelled && setLoadingMessages(false));
+      .finally(() => {
+        if (!cancelled) setSettledFor(selectedConversationId);
+      });
 
     // PDFs are optional extras: if listing fails the chat itself still works.
     listDocuments(selectedConversationId)

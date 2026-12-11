@@ -18,7 +18,7 @@ precision (see Limits).
 | `run-eval.mjs` | Creates a conversation, uploads the PDF, asks every question, scores, prints, writes `eval/results/`. |
 | `score.mjs` | The scorer. String matching, no model, so a run costs nothing extra and re-scores identically. |
 | `score.test.mjs` | Unit tests for the scorer, including a check that every expected fact is really in the source document. |
-| `results/` | Recorded runs, one JSON file each, with every answer, source list and timing. |
+| `results/` | Recorded runs, one JSON file each, with every answer, source list and timing. Git-ignored, so a run stays on your machine; `run-2026-12-11T14-09-57-578Z.json` is the one run kept in the repo as the recorded result below. |
 
 ## Running it
 

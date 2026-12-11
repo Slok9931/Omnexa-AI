@@ -15,7 +15,12 @@ const toChunk = (document) => ({
  * Per-user, per-conversation PDF chunks in MongoDB Atlas Vector Search.
  * Ownership fields are stored at the document root for mandatory pre-filters.
  */
-export const createDocumentStore = ({ embeddings, collection, fileCollection, vectorIndex = VECTOR_INDEX }) => {
+export const createDocumentStore = ({
+  embeddings,
+  collection,
+  fileCollection,
+  vectorIndex = VECTOR_INDEX,
+}) => {
   return {
     /** @returns the stored document's summary */
     async ingest({ userId, conversationId, filename, size, totalPages, chunks, pdfBuffer }) {
