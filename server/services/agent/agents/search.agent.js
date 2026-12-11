@@ -1,4 +1,9 @@
-import { getRecentSearchTool, getSearchTool, getVendorSearchTool, vendorFor } from '../config/tavily.js';
+import {
+  getRecentSearchTool,
+  getSearchTool,
+  getVendorSearchTool,
+  vendorFor,
+} from '../config/tavily.js';
 import axios from 'axios';
 import { getRuntime } from './runtime.js';
 
@@ -47,7 +52,8 @@ const hostOf = (url = '') => {
   }
 };
 
-const matchesHost = (host, list) => list.some((domain) => host === domain || host.endsWith(`.${domain}`));
+const matchesHost = (host, list) =>
+  list.some((domain) => host === domain || host.endsWith(`.${domain}`));
 
 /** Stable sort: trusted hosts first, weak hosts last, ties keep Tavily's order. */
 const rankBySource = (results, priority = new Set()) =>
@@ -68,7 +74,6 @@ const rankBySource = (results, priority = new Set()) =>
     })
     .sort((a, b) => a.weight - b.weight || a.index - b.index)
     .map(({ result }) => result);
-
 
 /**
  * Reads the vendor's own release page and turns it into one source. The search
@@ -139,7 +144,10 @@ const fetchVendorPage = async (url, signal) => {
       ? ` That page gives the date as ${facts.date}.`
       : ' That page states no release date, so do not give one.';
     const start = Math.max(0, text.search(/\b\d+\.\d+(?:\.\d+)?\b/) - 200);
-    return { content: `${headline}${dateLine}\n\n${text.slice(start, start + MAX_CHARS)}`, version: facts.version };
+    return {
+      content: `${headline}${dateLine}\n\n${text.slice(start, start + MAX_CHARS)}`,
+      version: facts.version,
+    };
   } catch {
     return null;
   }
