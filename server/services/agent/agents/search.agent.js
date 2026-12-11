@@ -1,4 +1,4 @@
-import { getRecentSearchTool, getSearchTool } from '../config/tavily.js';
+import { getRecentSearchTool, getSearchTool, getVendorSearchTool, vendorDomainFor } from '../config/tavily.js';
 import { getRuntime } from './runtime.js';
 
 const MAX_RESULTS = 5;
@@ -75,6 +75,19 @@ export const searchAgent = async (state, config) => {
     // results in front. The general results stay as background, and duplicates
     // collapse below.
     if (RECENCY_INTENT.test(state.rawPrompt)) {
+      // Ask the vendor directly first: for "latest <product>" the release page on
+      // the vendor's own site is the only place the current version is written.
+      const vendor = vendorDomainFor(state.rawPrompt);
+      if (vendor) {
+        try {
+          const own = await getVendorSearchTool(vendor).invoke({
+            query: `${state.rawPrompt} release notes`,
+          });
+          rawResults = [...(own.results || []), ...rawResults];
+        } catch (error) {
+          console.error('Vendor search failed:', error.message); // eslint-disable-line no-console
+        }
+      }
       try {
         const fresh = await getRecentSearchTool().invoke({ query: state.rawPrompt });
         rawResults = [...(fresh.results || []), ...rawResults];
