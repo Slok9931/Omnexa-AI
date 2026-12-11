@@ -57,7 +57,25 @@ function Home() {
   };
 
   if (!checked) {
-    return <div className="flex h-dvh items-center justify-center bg-[#0d0f14]"><InfinityLoader label="Preparing your workspace…" centered size="lg" /></div>;
+    // The first /me round trip decides whether there is a session, so nothing real
+    // can render yet. Showing the frame the app settles into keeps a cold start
+    // reading as loading rather than as a blank screen.
+    return (
+      <div className="flex h-dvh overflow-hidden bg-[#0d0f14] text-white">
+        <aside aria-hidden="true" className="hidden w-64 shrink-0 border-r border-white/6 p-4 md:block">
+          <div className="h-9 w-36 rounded-lg bg-white/5" />
+          <div className="mt-5 h-9 w-full rounded-lg bg-white/5" />
+          <div className="mt-5 space-y-2">
+            {[0, 1, 2, 3, 4, 5].map((row) => (
+              <div key={row} className="h-8 w-full rounded-lg bg-white/4" />
+            ))}
+          </div>
+        </aside>
+        <main className="flex min-w-0 flex-1 items-center justify-center">
+          <InfinityLoader label="Preparing your workspace…" centered size="lg" />
+        </main>
+      </div>
+    );
   }
 
   return (
