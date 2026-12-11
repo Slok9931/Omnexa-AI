@@ -180,9 +180,12 @@ export const searchAgent = async (state, config) => {
             const pageText = await fetchVendorPage(vendor.page, signal);
             if (pageText) {
               vendorUrls.add(vendor.page);
+              // Drop the vendor's own search hits: for nodejs.org those are
+              // per-release blog posts ("Node.js 26.13.0 (LTS)"), which read as
+              // the newest LTS and pull the answer to an older patch.
               rawResults = [
                 { title: `${vendor.domain} release page`, url: vendor.page, content: pageText },
-                ...rawResults,
+                ...rawResults.filter((result) => hostOf(result.url) !== vendor.domain),
               ];
             }
           }
