@@ -42,8 +42,10 @@ function MermaidDiagram({ code }) {
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
+      // Declared outside the try so the repair path below can still render.
+      let mermaid;
       try {
-        const mermaid = await loadMermaid();
+        mermaid = await loadMermaid();
         await mermaid.parse(code);
         const { svg: rendered } = await mermaid.render(elementId, code);
         if (!cancelled) {
