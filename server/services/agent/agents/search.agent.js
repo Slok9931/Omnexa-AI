@@ -90,8 +90,11 @@ export const searchAgent = async (state, config) => {
       const vendor = vendorDomainFor(state.rawPrompt);
       if (vendor) {
         try {
+          // "release notes" returned the vendor's homepage, which carries no
+          // version number, so the query names the domain and asks for the
+          // version page directly.
           const own = await getVendorSearchTool(vendor).invoke({
-            query: `${state.rawPrompt} release notes`,
+            query: `${state.rawPrompt} latest version release notes site:${vendor}`,
           });
           vendorUrls = new Set((own.results || []).map((result) => result.url));
           rawResults = [...(own.results || []), ...rawResults];
