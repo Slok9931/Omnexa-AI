@@ -76,6 +76,44 @@ const rankBySource = (results, priority = new Set()) =>
  * and not which version is current, so the page that carries the number is
  * fetched directly.
  */
+const VERSION_TOKEN = /\bv?(\d{1,3}\.\d{1,3}(?:\.\d{1,3})?)\b/g;
+const DATE_TOKEN =
+  /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b/;
+
+/**
+ * Picks the version the vendor page itself labels as current. A plain "highest
+ * number on the page" is wrong: python.org mentions 3.16 above 3.15.3, and
+ * nodejs.org lists v27 as the alpha above v26 as the latest LTS. So a version
+ * counts when a word like latest, current, stable, LTS or download sits right
+ * before or after it, and the plain highest number is only the fallback.
+ */
+const versionFacts = (text) => {
+  const hits = [];
+  for (const match of text.matchAll(VERSION_TOKEN)) {
+    const parts = match[1].split('.').map(Number);
+    if (parts[0] > 99) continue;
+    const before = text.slice(Math.max(0, match.index - 45), match.index);
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 30);
+    const rank = /latest|current|stable|\blts\b/i.test(after)
+      ? 0
+      : /download|latest|current|stable|release/i.test(before)
+        ? 1
+        : 9;
+    hits.push({ raw: match[1], index: match.index, rank });
+  }
+  hits.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  const best = hits[0];
+  if (!best) return null;
+  const near = text.slice(Math.max(0, best.index - 40), best.index + 160);
+  return { version: best.raw, labeled: best.rank < 9, date: DATE_TOKEN.exec(near)?.[0] ?? null };
+};
+
+/**
+ * Reads the vendor's own release page. The search index keeps returning the
+ * vendor's homepage, which says what the product is and not which version is
+ * current, so the page that carries the number is fetched and reduced to a
+ * plain statement the model can quote.
+ */
 const fetchVendorPage = async (url, signal) => {
   try {
     const { data } = await axios.get(url, {
@@ -92,13 +130,18 @@ const fetchVendorPage = async (url, signal) => {
       .replace(/&amp;/g, '&')
       .replace(/\s+/g, ' ')
       .trim();
-    // Start at the first version number so the prompt opens with the fact
-    // instead of a screen of navigation links.
-    const first = text.search(/\b\d+\.\d+(?:\.\d+)?\b/);
-    const from = first > 200 ? first - 200 : 0;
-    return text.slice(from, from + MAX_CHARS);
+    const facts = versionFacts(text);
+    if (!facts) return null;
+    const headline = facts.labeled
+      ? `The vendor's own page at ${url} names ${facts.version} as the current version.`
+      : `The highest version number on the vendor's own page at ${url} is ${facts.version}.`;
+    const dateLine = facts.date
+      ? ` That page gives the date as ${facts.date}.`
+      : ' That page states no release date, so do not give one.';
+    const start = Math.max(0, text.search(/\b\d+\.\d+(?:\.\d+)?\b/) - 200);
+    return `${headline}${dateLine}\n\n${text.slice(start, start + MAX_CHARS)}`;
   } catch {
-    return '';
+    return null;
   }
 };
 
