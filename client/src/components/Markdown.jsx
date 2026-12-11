@@ -37,6 +37,22 @@ function CodeBlock({ children }) {
   );
 }
 
+// Models sometimes write image markdown with a made-up URL (a placeholder image
+// host, for example). Only assets this app hosts can render, so anything else
+// shows its alt text instead of a broken image.
+const ALLOWED_IMAGE_HOSTS = ["res.cloudinary.com"];
+
+const isRenderableImage = (src) => {
+  if (!src) return false;
+  if (src.startsWith("data:image/") || src.startsWith("blob:")) return true;
+  try {
+    const { origin, hostname } = new URL(src, window.location.origin);
+    return origin === window.location.origin || ALLOWED_IMAGE_HOSTS.includes(hostname);
+  } catch {
+    return false;
+  }
+};
+
 const components = {
   h1: ({ node, ...props }) => (
     <h1 className="mb-3 mt-6 text-2xl font-semibold leading-tight tracking-tight text-white" {...props} />
@@ -146,14 +162,18 @@ const components = {
   ),
   td: ({ node, ...props }) => <td className="px-4 py-2.5 align-top text-slate-300" {...props} />,
 
-  img: ({ node, alt = "", ...props }) => (
-    <img
-      alt={alt}
-      loading="lazy"
-      className="my-4 h-auto max-w-full rounded-xl border border-white/10"
-      {...props}
-    />
-  ),
+  img: ({ node, alt = "", src = "", ...props }) =>
+    isRenderableImage(src) ? (
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        className="my-4 h-auto max-w-full rounded-xl border border-white/10"
+        {...props}
+      />
+    ) : (
+      <span className="text-slate-400">{alt || "Image"}</span>
+    ),
 };
 
 const remarkPlugins = [remarkGfm];
