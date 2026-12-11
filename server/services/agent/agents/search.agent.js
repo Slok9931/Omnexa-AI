@@ -101,7 +101,10 @@ export const searchAgent = async (state, config) => {
     const urlKey = (value = '') => {
       try {
         const { hostname, pathname } = new URL(value);
-        return `${hostname.replace(/^www\./, '')}${pathname.replace(/\/$/, '')}`;
+        // The same page also arrives per locale (/pt-br/about, /fr/about), so the
+        // key drops a leading language segment as well as the anchor.
+        const path = pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i, '').replace(/\/$/, '');
+        return `${hostname.replace(/^www\./, '')}${path}`;
       } catch {
         return value;
       }
