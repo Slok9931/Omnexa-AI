@@ -18,7 +18,7 @@ precision (see Limits).
 | `run-eval.mjs` | Creates a conversation, uploads the PDF, asks every question, scores, prints, writes `eval/results/`. |
 | `score.mjs` | The scorer. String matching, no model, so a run costs nothing extra and re-scores identically. |
 | `score.test.mjs` | Unit tests for the scorer, including a check that every expected fact is really in the source document. |
-| `results/` | Recorded runs, one JSON file each, with every answer, source list and timing. Git-ignored, so a run stays on your machine; `run-2026-12-11T14-09-57-578Z.json` is the one run kept in the repo as the recorded result below. |
+| `results/` | Recorded runs, one JSON file each, with every answer, source list and timing. Git-ignored, so a run stays on your machine; the recorded result below came from one of these local runs. |
 
 ## Running it
 
@@ -82,9 +82,9 @@ A failed HTTP request is recorded as `requestError` and counted in `accuracy`
 
 11 December 2026, against `https://omnexa-ai-iota.vercel.app`, as the account
 owner. Overall 20/20, answerable 17/17, refusals 3/3, median answer 6.6 s,
-slowest 87.5 s. `results/run-2026-12-11T14-09-57-578Z.json` has every answer and
-source list. It took five passes because of the rate limit and one 502 from the
-proxy.
+slowest 87.5 s. The run was recorded locally, with every answer and source list
+in its `results/` file. It took five passes because of the rate limit and one
+502 from the proxy.
 
 ## Limits
 
