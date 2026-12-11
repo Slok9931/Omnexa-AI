@@ -159,7 +159,10 @@ export const getAttachmentUrl = (url, title, format) => {
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim() || "document";
-  const fileName = encodeURIComponent(`${safeTitle}.${extension}`);
+  // Cloudinary appends the extension from the asset itself. Putting it in the flag
+  // makes the transform invalid ("Invalid flag in transformation: pdf"), so the
+  // flag carries only the title.
+  const fileName = encodeURIComponent(safeTitle);
 
   return url.replace("/upload/", `/upload/fl_attachment:${fileName}/`);
 };
