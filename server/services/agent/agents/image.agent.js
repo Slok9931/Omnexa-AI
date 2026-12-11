@@ -1,8 +1,10 @@
-import axios from 'axios';
-import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
 import { uploadBuffer } from '../config/cloudinary.js';
 import { getModel } from '../config/llmModels.js';
+import { contextBlocks } from '../utils/collaboration.js';
+import { generateImageBuffer } from '../utils/imageGen.js';
+import { historyAsText } from '../utils/prompt.js';
+import { truncate } from '../utils/text.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -57,31 +59,24 @@ export const imageAgent = async (state, config) => {
   emit('status', { message: 'Generating your image…' });
 
   const model = await getModel('image');
-  const res = await model.invoke(`${SYSTEM_PROMPT}\n\n# User request\n\n${state.rawPrompt}`, {
-    signal,
-  });
+  const res = await model.invoke(
+    `${SYSTEM_PROMPT}${contextBlocks(state, { code: false })}${
+      state.messages?.length
+        ? `\n\n# Conversation so far\n\n${historyAsText(state.messages, 4)}`
+        : ''
+    }\n\n# User request\n\n${state.rawPrompt}`,
+    { signal },
+  );
   const imagePrompt = String(res.content).trim().slice(0, MAX_PROMPT_CHARS);
 
-  let imageBuffer;
-  try {
-    const { data } = await axios.get(
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}`,
-      {
-        responseType: 'arraybuffer',
-        timeout: 90_000,
-        signal,
-      },
-    );
-    imageBuffer = Buffer.from(data);
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new AppError(502, 'The image service is busy right now. Please try again in a moment.', {
-      code: 'IMAGE_SERVICE_FAILED',
-      cause: error,
-    });
-  }
+  const imageBuffer = await generateImageBuffer(imagePrompt, { signal });
 
   emit('status', { message: 'Uploading…' });
   const uploadedImage = await uploadBuffer(imageBuffer, { resourceType: 'image' });
-  return { aiResponse: 'Here is your image.', images: [uploadedImage], artifacts: [] };
+  // Naming what was drawn lets later turns ("make it darker") know what "it" is.
+  return {
+    aiResponse: `Here is your image: ${truncate(imagePrompt.replace(/\s+/g, ' '), 160)}`,
+    images: [uploadedImage],
+    artifacts: [],
+  };
 };

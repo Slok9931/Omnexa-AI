@@ -5,6 +5,15 @@ import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withSlideSources } from '../utils/research.js';
 import { PPT_CHART_GUIDE } from '../utils/chartPrompt.js';
 import { extractJson } from '../utils/text.js';
+import { contextBlocks } from '../utils/collaboration.js';
+import { pptSource } from '../utils/documentSource.js';
+import { collectWork } from '../utils/work.js';
+import {
+  buildInventory,
+  ensureRequestedVisuals,
+  resolveVisuals,
+  visualsGuide,
+} from '../utils/visuals.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
 
@@ -62,6 +71,7 @@ export const pptAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
   emit('status', { message: 'Designing your slides…' });
   const model = await getModel('ppt');
+  const inventory = buildInventory(collectWork(state));
   const response = await model.invoke(
     `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
 
@@ -74,7 +84,8 @@ Do not wrap the JSON in Markdown fences. Include 5 to 10 content slides unless t
 
 ${PPT_CHART_GUIDE}
 
-${researchBlock(state)}
+${visualsGuide({ inventory, prompt: state.rawPrompt, target: 'slide' })}
+${researchBlock(state)}${contextBlocks(state)}
 # Conversation history
 
 ${historyAsText(state.messages)}
@@ -100,6 +111,18 @@ ${state.prompt}`,
     );
   }
 
+  ensureRequestedVisuals({
+    containers: data.slides,
+    inventory,
+    prompt: state.rawPrompt,
+    title: data.title,
+    addContainer: (visuals, title) => data.slides.push({ title, points: [], visuals }),
+  });
+  if (data.slides.some((slide) => slide.visuals?.length)) {
+    emit('status', { message: 'Preparing the pictures…' });
+  }
+  await resolveVisuals({ containers: data.slides, inventory, signal });
+
   emit('status', { message: 'Building the file…' });
   const presentation = await generatePPT(withSlideSources(data, state.sources));
   const output = await presentation.write({ outputType: 'nodebuffer' });
@@ -110,6 +133,8 @@ ${state.prompt}`,
   return {
     aiResponse: `Your presentation "${title}" is ready.`,
     images: [],
-    artifacts: [{ id: Date.now(), type: 'Presentation', title, format: 'pptx', url }],
+    artifacts: [
+      { id: Date.now(), type: 'Presentation', title, format: 'pptx', url, source: pptSource(data) },
+    ],
   };
 };

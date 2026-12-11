@@ -39,3 +39,24 @@ export const parseAgentName = (raw = '') => {
     .match(/[a-z]+/)?.[0];
   return AGENT_IDS.includes(word) ? word : null;
 };
+
+/**
+ * Every deliverable the prompt asks for, in the order it is mentioned.
+ * "Draw a diagram and make a PDF of it" -> ['diagram', 'pdf'].
+ */
+export const detectAgents = (prompt = '') =>
+  RULES.map(([agent, pattern]) => [agent, prompt.search(pattern)])
+    .filter(([, index]) => index !== -1)
+    .sort((a, b) => a[1] - b[1])
+    .map(([agent]) => agent);
+
+const COMPOUND =
+  /\b(?:and then|then|after that|afterwards|followed by|along with|as well as|also|plus|finally|and (?:also )?(?:make|create|generate|build|draw|write|give|export|prepare|produce|explain|summari[sz]e|search|research|find|include))\b/i;
+
+/**
+ * A single obvious deliverable can go straight to its agent. Several
+ * deliverables, or wording that chains tasks ("... and then ..."), is handed
+ * to the planner, which may split the request across agents.
+ */
+export const needsPlanner = (prompt = '', hits = detectAgents(prompt)) =>
+  hits.length >= 2 || (hits.length === 1 && COMPOUND.test(prompt));

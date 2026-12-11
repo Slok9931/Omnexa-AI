@@ -21,7 +21,8 @@ const SNIPPET_CHARS = 280;
  * "background research" in the agent's prompt and are listed as sources.
  *
  * Skipped when: the user turned web context off, the agent is not one that
- * benefits, or files are attached (the user supplied the material). Any
+ * benefits, files are attached (the user supplied the material), or an earlier
+ * step of a multi-agent plan already researched. Any
  * failure simply means the agent runs without research.
  */
 export const researchAgent = async (state, config) => {
@@ -30,6 +31,8 @@ export const researchAgent = async (state, config) => {
   if (!RESEARCH_AGENTS.has(state.agent)) return {};
   if (state.webContext === false) return {};
   if (state.attachments?.length) return {};
+  // An earlier step of the plan (a web search, say) already gathered material.
+  if (state.researchContext) return {};
 
   let plan;
   try {

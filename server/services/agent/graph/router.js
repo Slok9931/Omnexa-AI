@@ -1,54 +1,53 @@
 import { getModel } from '../config/llmModels.js';
 import { contentToText } from '../utils/text.js';
-import { detectAgent, parseAgentName } from '../utils/routing.js';
+import { detectAgents, needsPlanner, parseAgentName } from '../utils/routing.js';
 import { getRuntime } from '../agents/runtime.js';
-
-const ROUTER_PROMPT = (query, { hasDocuments } = {}) => `You are a router agent.
-You are responsible for routing requests to the appropriate agent based on the user's intent.
-Rules:
-chat: General conversations, explanations, learnings, questions, and answers.
-search: Current events, latest information, news, recent developments, internet lookup.
-coding: Generate code, debug code, build projects, architecture, API design, code review.
-pdf: Questions about generate PDFs or document context.
-ppt: Questions about generate PPTs or presentation context.
-image: Questions about generate images or image context.
-diagram: Flowcharts, sequence diagrams, mind maps, ER diagrams, architecture diagrams.${
-  hasDocuments
-    ? "\nrag: The user uploaded PDF document(s) to this conversation. Choose rag for questions about their contents: summaries, facts, 'in the document', 'according to the file'. Not for general questions or for creating new files."
-    : ''
-}
-Return ONLY one word, the agent name: chat, search, coding, pdf, ppt, image, diagram${hasDocuments ? ' or rag' : ''}.
-User's Query: ${query}`;
+import { buildRoutingPrompt, parsePlan, planFromHits } from './plan.js';
 
 /**
- * Picks the agent for this turn.
- *   1. an explicit choice from the UI always wins
- *   2. deterministic rules for unambiguous requests (no LLM call)
- *   3. the LLM router, whose answer is validated against the known agents
- * Anything unrecognised falls back to plain chat instead of crashing the graph.
+ * Decides who works on this turn, as an ordered plan of one or more steps.
+ *   1. an explicit choice from the UI is always a single step: that agent
+ *   2. one obvious deliverable ("make a PDF about X") goes straight there, no LLM call
+ *   3. otherwise the planner LLM chooses one agent, or several that must team up
+ *      (it sees the recent conversation, so "now make that a deck" resolves)
+ * Anything the planner says that is not a known agent falls back to plain chat
+ * instead of crashing the graph.
  */
 export const router = async (state, config) => {
   const { emit } = getRuntime(config);
-  let agent = parseAgentName(state.agent);
+  const prompt = state.rawPrompt;
+  const forced = parseAgentName(state.agent);
+  const hits = forced ? [] : detectAgents(prompt);
 
-  if (!agent) {
-    agent = detectAgent(state.rawPrompt);
-    if (!agent) {
-      try {
-        const llm = await getModel('router');
-        const response = await llm.invoke(
-          ROUTER_PROMPT(state.rawPrompt.slice(0, 2000), { hasDocuments: state.hasDocuments }),
-        );
-        agent = parseAgentName(contentToText(response.content));
-      } catch {
-        agent = null;
-      }
+  let plan = [];
+  if (forced) {
+    plan = [{ agent: forced, task: prompt }];
+  } else if (hits.length === 1 && !needsPlanner(prompt, hits)) {
+    plan = [{ agent: hits[0], task: prompt }];
+  } else {
+    try {
+      const llm = await getModel('router');
+      const response = await llm.invoke(
+        buildRoutingPrompt({
+          query: prompt.slice(0, 2000),
+          hasDocuments: state.hasDocuments,
+          history: state.messages,
+          hits,
+        }),
+      );
+      plan = parsePlan(contentToText(response.content), {
+        prompt,
+        hasDocuments: state.hasDocuments,
+      });
+    } catch {
+      plan = [];
     }
+    // The planner failed but the prompt itself names the deliverables.
+    if (!plan.length && hits.length) plan = planFromHits(hits, prompt);
   }
+  if (!plan.length) plan = [{ agent: 'chat', task: prompt }];
 
-  // rag only makes sense when there is something to read; otherwise fall back.
-  if (agent === 'rag' && !state.hasDocuments && !parseAgentName(state.agent)) agent = null;
-  agent ??= 'chat';
-  emit('meta', { agent });
-  return { agent };
+  const agents = plan.map((step) => step.agent);
+  emit('meta', plan.length > 1 ? { agent: agents[0], agents } : { agent: agents[0] });
+  return { plan, stepIndex: 0, userPrompt: prompt, agent: agents[0] };
 };

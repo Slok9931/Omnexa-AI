@@ -84,3 +84,9 @@ export const streamTurn = (app, body, user = 'u1') =>
     });
 
 export { AppError };
+
+/** A real 1x1 PNG, for tests that embed pictures. */
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);

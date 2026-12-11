@@ -1,6 +1,9 @@
 import { getModel } from '../config/llmModels.js';
 import { customInstructionsBlock, selectHistory, toLangChainMessages } from '../utils/prompt.js';
 import { researchBlock } from '../utils/research.js';
+import { contextBlocks } from '../utils/collaboration.js';
+import { collectWork } from '../utils/work.js';
+import { historyAsText } from '../utils/prompt.js';
 import { extractJson, truncate } from '../utils/text.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
@@ -22,7 +25,7 @@ export const codingAgent = async (state, config) => {
         - CODE_TESTING
         - CODE_DEPLOYMENT
         - CODE_MAINTENANCE
-        User request: ${state.rawPrompt}`);
+        ${state.messages?.length ? `Recent conversation (for context only):\n${historyAsText(state.messages, 2)}\n\n` : ''}User request: ${state.rawPrompt}`);
   const intent = String(intentRes.content).trim().toUpperCase();
   if (intent.includes('CODE_GENERATION')) {
     emit('status', { message: 'Building your project…' });
@@ -84,7 +87,11 @@ Before answering, silently verify:
 - File names match the links in index.html.
 - Every id and class used in CSS and JavaScript exists in the HTML.
 - Nothing is a placeholder.
-${customInstructionsBlock(state.instructions)}${researchBlock(state)}
+${customInstructionsBlock(state.instructions)}${researchBlock(state)}${
+      collectWork(state).projects.length
+        ? '\n\n# Existing project\n\nIf the user asks to change, extend or fix the existing project below, return the COMPLETE updated project (every file, full content) and keep everything they did not ask to change. If the request is for something unrelated, build a new project.'
+        : ''
+    }${contextBlocks(state)}
 User request: ${state.prompt}`;
     const response = await codeLLM.invoke(prompt, { signal });
     const data = extractJson(response.content, 'project');
@@ -97,7 +104,9 @@ User request: ${state.prompt}`;
       };
     }
     return {
-      aiResponse: 'Code generated successfully.',
+      aiResponse: `Built your project (${data.files.length} ${data.files.length === 1 ? 'file' : 'files'}: ${data.files
+        .map((file) => file.name)
+        .join(', ')}). Open it to preview, or download it as a ZIP.`,
       images: [],
       artifacts: [
         {
@@ -162,7 +171,7 @@ The corrected or optimised code, only when the changes are non-trivial.
 - Add comments in the code only where the logic is not obvious.`;
   const messages = [
     new SystemMessage(
-      `${explainPrompt}${customInstructionsBlock(state.instructions)}${researchBlock(state)}`,
+      `${explainPrompt}${customInstructionsBlock(state.instructions)}${researchBlock(state)}${contextBlocks(state)}`,
     ),
     ...toLangChainMessages(selectHistory(state.messages)),
     new HumanMessage(state.prompt),

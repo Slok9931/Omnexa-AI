@@ -78,6 +78,23 @@ flowchart LR
 
 Services trust each other through `INTERNAL_API_KEY` (required in production). `server/shared/` holds the common foundation: validated config, structured logging, typed errors, request ids, rate limiter, health checks.
 
+## Multi-agent teamwork, memory and pictures
+
+**Teamwork.** On *Auto*, one request can use several agents. A planner splits it into ordered steps
+(for example *coding, then diagram, then PDF*) and each agent receives what the earlier ones made:
+the code, the diagram, the search results. One obvious request ("make a PDF about X") still goes
+straight to one agent with no extra model call. Picking an agent by hand always runs only that agent.
+If a later step fails, the earlier results are kept and the reply says which step could not finish.
+
+**Memory.** Earlier code projects, diagrams, images and generated PDFs / decks are visible to every
+agent (a generated document keeps a readable copy of its text, so "make it shorter" works). Long
+conversations keep the last 14 messages word for word and a rolling summary of everything older.
+
+**Pictures in documents.** PDFs and decks can embed a diagram drawn earlier, an image generated
+earlier, or a new illustration made for the document. Diagrams are rendered to PNG through a
+mermaid.ink-compatible service; set `MERMAID_RENDER_URL` to use your own instance. If a diagram cannot
+be rendered, its source is printed in the document instead of being dropped.
+
 ## Getting started
 
 Requires Node 22, MongoDB, Redis, a Firebase project (Google sign-in) and API keys for the providers you want to use. PDF Q&A additionally needs a MongoDB Atlas cluster with a Vector Search index and a Gemini API key; without them that one feature reports itself as disabled and everything else works. The local MongoDB container is used for chat/auth data; Atlas Vector Search is configured separately for RAG.

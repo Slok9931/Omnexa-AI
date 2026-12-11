@@ -5,6 +5,16 @@ import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withPdfSources } from '../utils/research.js';
 import { PDF_CHART_GUIDE } from '../utils/chartPrompt.js';
 import { extractJson } from '../utils/text.js';
+import { contextBlocks } from '../utils/collaboration.js';
+import { pdfSource } from '../utils/documentSource.js';
+import { collectWork } from '../utils/work.js';
+import {
+  buildInventory,
+  ensureRequestedVisuals,
+  flattenSections,
+  resolveVisuals,
+  visualsGuide,
+} from '../utils/visuals.js';
 import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from './runtime.js';
 
@@ -79,6 +89,7 @@ export const pdfAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
   emit('status', { message: 'Writing your document…' });
   const model = await getModel('pdf');
+  const inventory = buildInventory(collectWork(state));
   const res = await model.invoke(
     `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}
 
@@ -91,7 +102,8 @@ Do not wrap the JSON in Markdown fences. Escape newlines and quotation marks ins
 
 ${PDF_CHART_GUIDE}
 
-${researchBlock(state)}
+${visualsGuide({ inventory, prompt: state.rawPrompt, target: 'section' })}
+${researchBlock(state)}${contextBlocks(state)}
 # Conversation history
 
 ${historyAsText(state.messages)}
@@ -110,6 +122,22 @@ ${state.prompt}`,
     });
   }
 
+  if (Array.isArray(data.sections)) {
+    // An explicit request for a diagram or image must not depend on the model remembering it.
+    ensureRequestedVisuals({
+      containers: flattenSections(data.sections),
+      inventory,
+      prompt: state.rawPrompt,
+      title: String(data.title || ''),
+      addContainer: (visuals, heading) => data.sections.push({ heading, content: '', visuals }),
+    });
+    const containers = flattenSections(data.sections);
+    if (containers.some((section) => section.visuals?.length)) {
+      emit('status', { message: 'Preparing the pictures…' });
+    }
+    await resolveVisuals({ containers, inventory, signal });
+  }
+
   emit('status', { message: 'Typesetting the PDF…' });
   const pdfBuffer = await generatePDF(withPdfSources(data, state.sources));
   const url = await uploadBuffer(pdfBuffer, { resourceType: 'raw', extension: 'pdf' });
@@ -118,6 +146,8 @@ ${state.prompt}`,
   return {
     aiResponse: `Your PDF "${title}" is ready.`,
     images: [],
-    artifacts: [{ id: Date.now(), type: 'PDF', title, format: 'pdf', url }],
+    artifacts: [
+      { id: Date.now(), type: 'PDF', title, format: 'pdf', url, source: pdfSource(data) },
+    ],
   };
 };
