@@ -139,7 +139,7 @@ const fetchVendorPage = async (url, signal) => {
       ? ` That page gives the date as ${facts.date}.`
       : ' That page states no release date, so do not give one.';
     const start = Math.max(0, text.search(/\b\d+\.\d+(?:\.\d+)?\b/) - 200);
-    return `${headline}${dateLine}\n\n${text.slice(start, start + MAX_CHARS)}`;
+    return { content: `${headline}${dateLine}\n\n${text.slice(start, start + MAX_CHARS)}`, version: facts.version };
   } catch {
     return null;
   }
@@ -177,14 +177,20 @@ export const searchAgent = async (state, config) => {
           // The page the table points at carries the version itself, so it beats
           // whatever the index returned for the same site.
           if (vendor.page) {
-            const pageText = await fetchVendorPage(vendor.page, signal);
-            if (pageText) {
+            const page = await fetchVendorPage(vendor.page, signal);
+            if (page) {
               vendorUrls.add(vendor.page);
               // Drop the vendor's own search hits: for nodejs.org those are
               // per-release blog posts ("Node.js 26.13.0 (LTS)"), which read as
-              // the newest LTS and pull the answer to an older patch.
+              // the newest LTS and pull the answer to an older patch. The version
+              // goes in the title too, because a result titled with a number wins
+              // the model's attention over one that carries it only in the body.
               rawResults = [
-                { title: `${vendor.domain} release page`, url: vendor.page, content: pageText },
+                {
+                  title: `${vendor.domain} release page (current version ${page.version})`,
+                  url: vendor.page,
+                  content: page.content,
+                },
                 ...rawResults.filter((result) => hostOf(result.url) !== vendor.domain),
               ];
             }
