@@ -5,6 +5,56 @@ const MAX_RESULTS = 5;
 const MAX_CHARS = 1200;
 const SNIPPET_CHARS = 280;
 
+// Tavily's index carries syndicated posts and Q&A scrapers that repeat an old
+// answer verbatim, which is how a question about the current release ends up
+// citing a two-year-old number. Trusted sources are cited first, known-weak ones
+// last, and everything else keeps the order Tavily returned, so a small result
+// set is reordered but never emptied.
+const TRUSTED_HOSTS = [
+  'python.org',
+  'nodejs.org',
+  'github.com',
+  'developer.mozilla.org',
+  'wikipedia.org',
+  'reuters.com',
+  'apnews.com',
+  'bbc.com',
+  'bbc.co.uk',
+  'nature.com',
+  'arxiv.org',
+];
+
+const WEAK_HOSTS = [
+  'linkedin.com',
+  'glarity.app',
+  'quora.com',
+  'pinterest.com',
+  'facebook.com',
+  'brainly.com',
+  'slideshare.net',
+];
+
+const hostOf = (url = '') => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+const matchesHost = (host, list) => list.some((domain) => host === domain || host.endsWith(`.${domain}`));
+
+/** Stable sort: trusted hosts first, weak hosts last, ties keep Tavily's order. */
+const rankBySource = (results) =>
+  results
+    .map((result, index) => {
+      const host = hostOf(result.url);
+      const weight = matchesHost(host, WEAK_HOSTS) ? 2 : matchesHost(host, TRUSTED_HOSTS) ? 0 : 1;
+      return { result, index, weight };
+    })
+    .sort((a, b) => a.weight - b.weight || a.index - b.index)
+    .map(({ result }) => result);
+
 /**
  * Looks the question up on the web, then hands the results to the chat agent.
  * The same results are sent to the client as `sources` so answers can show
@@ -15,12 +65,18 @@ export const searchAgent = async (state, config) => {
   emit('status', { message: 'Searching the web…' });
   try {
     const response = await getSearchTool().invoke({ query: state.rawPrompt });
-    const results = (response.results || [])
+    const seen = new Set();
+    const results = rankBySource(response.results || [])
+      .filter(({ url }) => (url && !seen.has(url) ? seen.add(url) : false))
       .slice(0, MAX_RESULTS)
-      .map(({ title, url, content = '' }) => ({
+      // The publication date travels with the text so the answer can say when a
+      // source was written instead of presenting an old page as current.
+      .map(({ title, url, content = '', published_date: published }) => ({
         title,
         url,
-        content: content.slice(0, MAX_CHARS),
+        content: published
+          ? `${content.slice(0, MAX_CHARS)}\n(Published ${published})`
+          : content.slice(0, MAX_CHARS),
       }));
     const sources = results.map(({ title, url, content }) => ({
       title,
