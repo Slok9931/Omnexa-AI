@@ -32,3 +32,18 @@ jobs:
         env:
           VITE_SERVER_URL: http://localhost:8000
           VITE_FIREBASE_API_KEY: ci-placeholder
+
+  # The PDF Q&A eval. The scorer tests run everywhere; the live run needs a
+  # session cookie secret and skips itself (exit 0) when there is none, so a
+  # fork or a pull request without the secret still gets a green build.
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test eval/score.test.mjs
+      - run: node eval/run-eval.mjs
+        env:
+          OMNEXA_BASE_URL: ${{ vars.OMNEXA_BASE_URL }}
+          OMNEXA_SESSION_COOKIE: ${{ secrets.OMNEXA_SESSION_COOKIE }}

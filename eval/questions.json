@@ -1,0 +1,264 @@
+{
+  "document": "sample-document.pdf",
+  "notes": [
+    "Every expected answer below is checkable against eval/sample-document.md.",
+    "expect: a list of groups. Each group is a list of acceptable spellings; every group must match.",
+    "kind: answerable questions must state the fact; not_found questions must decline instead of inventing one.",
+    "page: where the fact lives in the PDF, used to score whether retrieval reached the right page."
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "kind": "answerable",
+      "question": "What is this document about? Answer in one sentence.",
+      "expect": [
+        [
+          "northwind grid authority"
+        ]
+      ],
+      "page": 1
+    },
+    {
+      "id": "q02",
+      "kind": "answerable",
+      "question": "Who chairs the board of the Northwind Grid Authority?",
+      "expect": [
+        [
+          "meera raghunathan"
+        ]
+      ],
+      "page": 1
+    },
+    {
+      "id": "q03",
+      "kind": "answerable",
+      "question": "What was the system peak demand in FY2026?",
+      "expect": [
+        [
+          "4,812",
+          "4812"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q04",
+      "kind": "answerable",
+      "question": "On what date and at what time was the FY2026 system peak recorded?",
+      "expect": [
+        [
+          "9 july 2026",
+          "july 9 2026",
+          "09 july 2026"
+        ],
+        [
+          "15:42"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q05",
+      "kind": "answerable",
+      "question": "What is the planning reserve margin target, and what margin was realised at peak?",
+      "expect": [
+        [
+          "12.5"
+        ],
+        [
+          "9.8"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q06",
+      "kind": "answerable",
+      "question": "What was the average duration of supply interruptions per customer, and what is the regulatory ceiling?",
+      "expect": [
+        [
+          "78"
+        ],
+        [
+          "60"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q07",
+      "kind": "answerable",
+      "question": "What is the total capital expenditure approved for FY2027?",
+      "expect": [
+        [
+          "284.6"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q08",
+      "kind": "answerable",
+      "question": "How much of the FY2027 capital plan is funded by the green transition bond?",
+      "expect": [
+        [
+          "86.3"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q09",
+      "kind": "answerable",
+      "question": "Which capital project has the largest budget, and how much is it?",
+      "expect": [
+        [
+          "bramble hollow"
+        ],
+        [
+          "74.9"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q10",
+      "kind": "answerable",
+      "question": "When is the Kestrel Ridge 400 kV substation due to be commissioned?",
+      "expect": [
+        [
+          "march 2029"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q11",
+      "kind": "answerable",
+      "question": "How long is the Bramble Hollow to Tarn Field 400 kV line?",
+      "expect": [
+        [
+          "147 kilomet",
+          "147 km"
+        ]
+      ],
+      "page": 2
+    },
+    {
+      "id": "q12",
+      "kind": "answerable",
+      "question": "How many customers lost supply in the outage of 17 April 2026, and how long did the outage last?",
+      "expect": [
+        [
+          "238,400",
+          "238400"
+        ],
+        [
+          "6 hours 41",
+          "6 hours and 41",
+          "6h 41",
+          "6 h 41"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q13",
+      "kind": "answerable",
+      "question": "What caused the outage of 17 April 2026?",
+      "expect": [
+        [
+          "bushing"
+        ],
+        [
+          "t-3",
+          "t3"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q14",
+      "kind": "answerable",
+      "question": "How many identical bushings remain in service after the April 2026 outage?",
+      "expect": [
+        [
+          "31",
+          "thirty-one"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q15",
+      "kind": "answerable",
+      "question": "How many people did the Authority employ at 30 June 2026, and how many of them work in field operations?",
+      "expect": [
+        [
+          "2,317",
+          "2317"
+        ],
+        [
+          "412"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q16",
+      "kind": "answerable",
+      "question": "How much new solar capacity was connected in FY2026, and when was Halcyon Unit 2 retired?",
+      "expect": [
+        [
+          "640"
+        ],
+        [
+          "30 september 2026",
+          "september 30 2026"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q17",
+      "kind": "answerable",
+      "question": "How quickly was the October 2026 cyber incident reported to the national CERT?",
+      "expect": [
+        [
+          "72 hours"
+        ]
+      ],
+      "page": 3
+    },
+    {
+      "id": "q18",
+      "kind": "not_found",
+      "question": "What was the Chief Executive Officer's total compensation in FY2026?",
+      "note": "The document names a Chief Operating Officer, never a CEO, and states no compensation.",
+      "absent": [
+        "compensation",
+        "chief executive",
+        "ceo"
+      ]
+    },
+    {
+      "id": "q19",
+      "kind": "not_found",
+      "question": "How many employees work in the billing department?",
+      "note": "The document gives a headcount and a field-operations split, never a department breakdown.",
+      "absent": [
+        "billing"
+      ]
+    },
+    {
+      "id": "q20",
+      "kind": "not_found",
+      "question": "What is the expected cost of the 2031 offshore wind tender?",
+      "note": "No offshore wind and no 2031 figure appear anywhere in the document.",
+      "absent": [
+        "offshore wind",
+        "2031"
+      ]
+    }
+  ]
+}
