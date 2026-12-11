@@ -1,4 +1,5 @@
 import { getRecentSearchTool, getSearchTool, getVendorSearchTool, vendorFor } from '../config/tavily.js';
+import axios from 'axios';
 import { getRuntime } from './runtime.js';
 
 const MAX_RESULTS = 5;
@@ -68,13 +69,42 @@ const rankBySource = (results, priority = new Set()) =>
     .sort((a, b) => a.weight - b.weight || a.index - b.index)
     .map(({ result }) => result);
 
+
+/**
+ * Reads the vendor's own release page and turns it into one source. The search
+ * index keeps returning the vendor's homepage, which says what the product is
+ * and not which version is current, so the page that carries the number is
+ * fetched directly.
+ */
+const fetchVendorPage = async (url, signal) => {
+  try {
+    const { data } = await axios.get(url, {
+      timeout: 8000,
+      responseType: 'text',
+      signal,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OmnexaAI/1.0)' },
+    });
+    const text = String(data)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text.slice(0, MAX_CHARS * 2);
+  } catch {
+    return '';
+  }
+};
+
 /**
  * Looks the question up on the web, then hands the results to the chat agent.
  * The same results are sent to the client as `sources` so answers can show
  * where they came from.
  */
 export const searchAgent = async (state, config) => {
-  const { emit } = getRuntime(config);
+  const { emit, signal } = getRuntime(config);
   emit('status', { message: 'Searching the web…' });
   try {
     const response = await getSearchTool().invoke({ query: state.rawPrompt });
@@ -93,10 +123,22 @@ export const searchAgent = async (state, config) => {
           // Aim at the page that states the current version when the table knows
           // one; otherwise fall back to asking the domain for release notes.
           const own = await getVendorSearchTool(vendor.domain).invoke({
-            query: vendor.page ? `${state.rawPrompt} ${vendor.page}` : `${state.rawPrompt} release notes`,
+            query: `${state.rawPrompt} release notes`,
           });
           vendorUrls = new Set((own.results || []).map((result) => result.url));
           rawResults = [...(own.results || []), ...rawResults];
+          // The page the table points at carries the version itself, so it beats
+          // whatever the index returned for the same site.
+          if (vendor.page) {
+            const pageText = await fetchVendorPage(vendor.page, signal);
+            if (pageText) {
+              vendorUrls.add(vendor.page);
+              rawResults = [
+                { title: `${vendor.domain} release page`, url: vendor.page, content: pageText },
+                ...rawResults,
+              ];
+            }
+          }
         } catch (error) {
           console.error('Vendor search failed:', error.message); // eslint-disable-line no-console
         }
