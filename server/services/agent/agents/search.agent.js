@@ -109,8 +109,20 @@ export const searchAgent = async (state, config) => {
         return value;
       }
     };
-    const results = rankBySource(rawResults)
-      .filter(({ url }) => (url && !seen.has(urlKey(url)) ? seen.add(urlKey(url)) : false))
+    const ranked = rankBySource(rawResults).filter(({ url }) =>
+      url && !seen.has(urlKey(url)) ? seen.add(urlKey(url)) : false,
+    );
+    // When the best result comes from a trusted host, spend the remaining slots on
+    // that host's other pages before letting an aggregator in. One nodejs.org
+    // releases page is a better second source than four different blogs.
+    const leadHost = hostOf(ranked[0]?.url);
+    const ordered = matchesHost(leadHost, TRUSTED_HOSTS)
+      ? [
+          ...ranked.filter((result) => hostOf(result.url) === leadHost),
+          ...ranked.filter((result) => hostOf(result.url) !== leadHost),
+        ]
+      : ranked;
+    const results = ordered
       .slice(0, MAX_RESULTS)
       // The publication date travels with the text so the answer can say when a
       // source was written instead of presenting an old page as current.
