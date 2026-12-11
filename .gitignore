@@ -4,5 +4,5 @@ serviceAccountKey.json
 .DS_Store
 .env
 
-# Local eval runs. The single recorded run kept in the repo is committed on purpose.
+# Local eval runs. Results stay on your machine; none are committed.
 eval/results/
