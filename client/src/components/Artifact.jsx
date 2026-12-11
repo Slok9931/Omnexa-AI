@@ -15,7 +15,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import CopyButton from "./CopyButton";
 import InfinityLoader from "./InfinityLoader";
-import api from "../utils/axios";
 import {
   buildPreviewDocument,
   createZipBlob,
@@ -226,14 +225,22 @@ function PdfPreview({ url, title, page = 1 }) {
   useEffect(() => {
     let cancelled = false;
     let objectUrl;
-    api.get(url, { responseType: "blob" })
-      .then(({ data }) => {
+    // Cloudinary is a third party, so this is a plain CORS fetch rather than the
+    // API client, whose auth header turns the request into a preflight the CDN
+    // rejects. If the fetch still fails the iframe is pointed at the file itself,
+    // which the browser can render without a blob.
+    fetch(url, { credentials: "omit" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.blob();
+      })
+      .then((data) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(data);
         setPdfResult({ key: requestKey, url: objectUrl, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setPdfResult({ key: requestKey, url: null, failed: true });
+        if (!cancelled) setPdfResult({ key: requestKey, url, failed: false });
       });
     return () => {
       cancelled = true;
@@ -246,7 +253,15 @@ function PdfPreview({ url, title, page = 1 }) {
   if (currentResult?.failed) {
     return (
       <div role="alert" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm text-slate-300">This PDF couldn’t be loaded. Try uploading it again.</p>
+        <p className="text-sm text-slate-300">This preview couldn’t load. The file itself is fine.</p>
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-lg bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/12 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+        >
+          Open the file in a new tab
+        </a>
         <button type="button" onClick={() => setRetry((value) => value + 1)} className="cursor-pointer rounded-lg bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/12 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
           Try again
         </button>
