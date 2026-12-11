@@ -278,7 +278,8 @@ test('if a later step fails, the earlier results are kept', async () => {
   const content = saved.at(-1).content;
   assert.match(content, /Built your project/);
   assert.match(content, /flowchart TD/);
-  assert.match(content, /I could not finish the PDF step: cannot do that/);
+  assert.match(content, /I could not finish the PDF step/, 'the failure is said in plain words');
+  assert.doesNotMatch(content, /cannot do that/, 'the branch reason stays in the server log');
   assert.equal(saved.at(-1).artifacts.length, 1, 'the project is still delivered');
 });
 

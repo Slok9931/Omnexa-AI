@@ -1,4 +1,4 @@
-import { AppError } from '../../../shared/errors.js';
+import { AppError, badRequest } from '../../../shared/errors.js';
 import { chunkPages, extractPdfPages } from '../rag/pdf.js';
 
 const NOT_CONFIGURED = () =>
@@ -28,6 +28,17 @@ export const createDocumentService = ({ store, chatClient, limits }) => {
 
     async upload({ userId, conversationId, file }) {
       const documents = requireStore();
+      // The received bytes decide whether the file is empty. The browser's own
+      // size can lag behind the file it hands over, so this is the first point
+      // where "empty" is a fact rather than a guess.
+      if (!file?.buffer?.length) {
+        throw badRequest(
+          'That file is empty, so there is nothing to read. Pick a PDF that has content in it.',
+          {
+            code: 'EMPTY_FILE',
+          },
+        );
+      }
       // Reading the conversation doubles as the ownership check (404 for foreign ids).
       await chatClient.getMessages(userId, conversationId, { limit: 1 });
 

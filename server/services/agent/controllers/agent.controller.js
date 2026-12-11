@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AGENT_CHOICES } from '../../../shared/agents.js';
 import { normalizeError } from '../../../shared/http/errorHandler.js';
+import { FAILURE_REPLY } from '../utils/failure.js';
 import { createSSE } from '../utils/sse.js';
 
 const MAX_ATTACHMENT_CHARS = 100_000;
@@ -80,7 +81,8 @@ export const createAgentController = ({ turns, logger }) => ({
       if (!abort.signal.aborted) {
         const { message, code, status } = normalizeError(error, { exposeInternals: false });
         logger.error({ err: error, requestId: req.id }, 'agent turn failed');
-        sse.send('error', { message, code, status });
+        // A 4xx message is written for the user; a 5xx one is plumbing, so it stays in the log.
+        sse.send('error', { message: status < 500 ? message : FAILURE_REPLY, code, status });
       }
     } finally {
       if (titlePromise) {

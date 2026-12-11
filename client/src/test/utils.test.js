@@ -133,7 +133,12 @@ describe("PDF helpers", () => {
     expect(pdfProblem({ name: "a.pdf", size: 1 * mb })).toBeNull();
     expect(pdfProblem({ name: "big.pdf", size: 20 * mb })).toMatch(/larger than 15 MB/);
     expect(pdfProblem({ name: "big.pdf", size: 3 * mb }, { maxMb: 2 })).toMatch(/larger than 2 MB/);
-    expect(pdfProblem({ name: "e.pdf", size: 0 })).toMatch(/empty/);
     expect(pdfProblem({ name: "a.pdf", size: mb }, { maxDocuments: 2, current: 2 })).toMatch(/up to 2 PDFs/);
+  });
+
+  it("does not call a file empty from its reported size", () => {
+    // A picker can report 0 bytes before the file's bytes are readable; the
+    // server judges emptiness from what it actually receives.
+    expect(pdfProblem({ name: "e.pdf", size: 0 })).toBeNull();
   });
 });

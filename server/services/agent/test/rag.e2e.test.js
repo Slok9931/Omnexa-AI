@@ -146,6 +146,12 @@ test('uploads are validated: type, bytes, size, count, text layer', async () => 
   const noFile = await as('alice', request(app).post('/documents')).field('conversationId', CONVO);
   assert.equal(noFile.body.code, 'FILE_REQUIRED');
 
+  // The bytes, not the browser's reported size, decide whether a file is empty.
+  const empty = await upload(app, 'alice', Buffer.alloc(0), { name: 'empty.pdf' });
+  assert.equal(empty.status, 400);
+  assert.equal(empty.body.code, 'EMPTY_FILE');
+  assert.match(empty.body.message, /empty/);
+
   const fakePdf = await upload(
     app,
     'alice',

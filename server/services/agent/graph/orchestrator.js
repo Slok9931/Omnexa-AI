@@ -1,6 +1,6 @@
-import { AppError } from '../../../shared/errors.js';
 import { getRuntime } from '../agents/runtime.js';
 import { AGENT_LABELS } from '../utils/collaboration.js';
+import { FAILURE_REPLY, logBranchFailure } from '../utils/failure.js';
 import { buildMemory } from '../utils/memory.js';
 import { composePrompt } from '../utils/prompt.js';
 import { formatResearch, RESEARCH_AGENTS } from '../utils/research.js';
@@ -69,7 +69,8 @@ export const finalize = async (state) => {
     .map((result) => result.text?.trim())
     .filter(Boolean)
     .join('\n\n');
-  return { aiResponse: text, agent: results.at(-1)?.agent ?? state.agent };
+  // Every step came back empty: say so in words rather than sending silence.
+  return { aiResponse: text || FAILURE_REPLY, agent: results.at(-1)?.agent ?? state.agent };
 };
 
 /**
@@ -80,7 +81,7 @@ export const finalize = async (state) => {
 export const asStep = (id, node) => async (state, config) => {
   const multi = isMulti(state);
   const step = currentStep(state);
-  const { emit, signal } = getRuntime(config);
+  const { emit, signal, logger } = getRuntime(config);
 
   let streamed = false;
   const watched = multi
@@ -102,8 +103,9 @@ export const asStep = (id, node) => async (state, config) => {
   } catch (error) {
     if (!multi || signal?.aborted) throw error;
     const label = AGENT_LABELS[step?.agent ?? id] ?? id;
-    const reason = error instanceof AppError ? error.message : 'something went wrong';
-    const text = `I could not finish the ${label} step: ${reason}`;
+    // The branch's own reason is for the server log; the user gets plain words.
+    logBranchFailure(error, { logger, agent: step?.agent ?? id, step: 'multi' });
+    const text = `I could not finish the ${label} step. Please try again, or ask in a different way.`;
     emit('token', { text: `${text}\n\n` });
     return {
       halted: true,

@@ -1,5 +1,6 @@
 import { badRequest } from '../../../shared/errors.js';
 import { getModel } from '../config/llmModels.js';
+import { FAILURE_REPLY } from '../utils/failure.js';
 import { composePrompt } from '../utils/prompt.js';
 import { contentToText, truncate } from '../utils/text.js';
 
@@ -92,7 +93,7 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
         // The signal is passed via `configurable` only. Handing it to LangGraph
         // itself would abort the whole run and discard the partial answer;
         // nodes observe it and return what they have so far instead.
-        { configurable: { emit, signal, documents }, recursionLimit: 60 },
+        { configurable: { emit, signal, documents, logger }, recursionLimit: 60 },
       );
     } catch (error) {
       if (signal?.aborted) return { aborted: true };
@@ -101,11 +102,18 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
 
     const answer = result?.aiResponse ?? '';
     if (signal?.aborted && !answer.trim()) return { aborted: true };
+    // An agent that finished without saying anything still owes the user a reply.
+    if (!answer.trim()) {
+      logger?.warn(
+        { agent: result?.agent, conversationId: turn.conversationId },
+        'agent produced no answer; sending the fallback reply',
+      );
+    }
 
     const message = await chatClient.saveMessage(turn.userId, {
       conversationId: turn.conversationId,
       role: 'assistant',
-      content: answer,
+      content: answer.trim() ? answer : FAILURE_REPLY,
       images: result.images ?? [],
       artifacts: result.artifacts ?? [],
       sources: result.sources ?? [],

@@ -294,7 +294,11 @@ test('model failures surface as a clean SSE error event', async () => {
   const events = parseSSE((await stream(build(clients), { prompt: 'hi', agent: 'chat' })).body);
   const error = events.find((e) => e.event === 'error');
   assert.ok(error);
-  assert.equal(error.data.message, 'Internal server error', 'provider details are not leaked');
+  assert.equal(
+    error.data.message,
+    "Sorry, I couldn't finish that request. Please try again, or tell me a little more about what you need.",
+    'the user gets a plain sentence; provider details are not leaked',
+  );
   assert.equal(clients.saved.filter((m) => m.role === 'assistant').length, 0);
 });
 

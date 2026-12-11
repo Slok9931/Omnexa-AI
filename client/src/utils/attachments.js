@@ -54,10 +54,16 @@ export const isPdfFile = (file) => file.type === "application/pdf" || /\.pdf$/i.
 
 export const DEFAULT_PDF_LIMIT_MB = 15;
 
-/** A message for a PDF that cannot be uploaded, or null if it looks fine. */
+/**
+ * A message for a PDF that cannot be uploaded, or null if it looks fine.
+ *
+ * Emptiness is not judged here. A picker can hand over a file whose reported
+ * size has not caught up with the bytes yet, so a good PDF can look empty for a
+ * moment; the server decides once it has the actual bytes. The size cap is a
+ * best-effort early answer, and the server enforces the real limit.
+ */
 export const pdfProblem = (file, { maxMb = DEFAULT_PDF_LIMIT_MB, maxDocuments, current = 0 } = {}) => {
   if (file.size > maxMb * 1024 * 1024) return `${file.name}: larger than ${maxMb} MB`;
-  if (file.size === 0) return `${file.name}: the file is empty`;
   if (maxDocuments && current >= maxDocuments) return `A conversation can hold up to ${maxDocuments} PDFs`;
   return null;
 };

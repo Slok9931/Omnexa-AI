@@ -4,13 +4,14 @@ import { researchBlock } from '../utils/research.js';
 import { contextBlocks } from '../utils/collaboration.js';
 import { collectWork } from '../utils/work.js';
 import { historyAsText } from '../utils/prompt.js';
+import { logBranchFailure } from '../utils/failure.js';
 import { extractJson, truncate } from '../utils/text.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
 import { streamAnswer } from './streaming.js';
 
 export const codingAgent = async (state, config) => {
-  const { emit, signal } = getRuntime(config);
+  const { emit, signal, logger } = getRuntime(config);
   const intentLLM = await getModel('intent');
   const codeLLM = await getModel('coding');
   const intentRes =
@@ -103,9 +104,17 @@ User request: ${state.prompt}`;
     const response = await codeLLM.invoke(prompt, { signal });
     const data = extractJson(response.content, 'project');
     if (!Array.isArray(data.files) || (data.files.length === 0 && data.error)) {
+      // The model's own sentence is for the server log, never the reply.
+      if (data.error) {
+        logBranchFailure(new Error(String(data.error)), {
+          logger,
+          agent: 'coding',
+          step: 'project',
+        });
+      }
       return {
         aiResponse:
-          data.error || 'I could not turn that into a project. Could you add more detail?',
+          'I could not turn that into a project. Could you tell me a bit more about what it should be?',
         artifacts: [],
         images: [],
       };
