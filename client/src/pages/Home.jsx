@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { signInWithPopup } from "firebase/auth";
-import { FcGoogle } from "react-icons/fc";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { auth, googleProvider } from "../utils/firebase";
 import { loginWithToken } from "../features/session";
@@ -15,6 +14,7 @@ import Chat from "../components/Chat";
 import Artifact from "../components/Artifact";
 import CommandPalette from "../components/CommandPalette";
 import SettingsModal from "../components/SettingsModal";
+import LoginPage from "./LoginPage";
 
 const IGNORED_SIGN_IN_ERRORS = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request"]);
 
@@ -72,25 +72,7 @@ function Home() {
           {settingsOpen && <SettingsModal />}
         </>
       )}
-      {!user && (
-        <div role="dialog" aria-modal="true" aria-label="Sign in" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="flex w-85 max-w-[calc(100vw-2rem)] flex-col gap-5 rounded-2xl border border-white/8 bg-[#13151c] p-7">
-            <div className="flex flex-col gap-1 text-center">
-              <img src="/Logo.png" alt="" className="mx-auto h-12" />
-              <img src="/Name.png" alt="Omnexa AI" className="mx-auto h-12" />
-              <p className="text-[13px] text-slate-100">Sign in to get started</p>
-            </div>
-            <button
-              onClick={handleGoogleSignIn}
-              disabled={isSigningIn}
-              className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-white/10 py-2.75 text-sm font-medium text-white transition-all duration-150 hover:bg-white/20 disabled:cursor-wait disabled:opacity-60"
-            >
-              <FcGoogle size={15} />
-              {isSigningIn ? "Signing in..." : "Sign in with Google"}
-            </button>
-          </div>
-        </div>
-      )}
+      {!user && <LoginPage onSignIn={handleGoogleSignIn} isSigningIn={isSigningIn} />}
     </div>
   );
 }
