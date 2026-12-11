@@ -95,9 +95,19 @@ export const searchAgent = async (state, config) => {
         console.error('Recency search failed:', error.message); // eslint-disable-line no-console
       }
     }
+    // One page can arrive several times under different anchors, so the key is
+    // the host and path rather than the full URL.
     const seen = new Set();
+    const urlKey = (value = '') => {
+      try {
+        const { hostname, pathname } = new URL(value);
+        return `${hostname.replace(/^www\./, '')}${pathname.replace(/\/$/, '')}`;
+      } catch {
+        return value;
+      }
+    };
     const results = rankBySource(rawResults)
-      .filter(({ url }) => (url && !seen.has(url) ? seen.add(url) : false))
+      .filter(({ url }) => (url && !seen.has(urlKey(url)) ? seen.add(urlKey(url)) : false))
       .slice(0, MAX_RESULTS)
       // The publication date travels with the text so the answer can say when a
       // source was written instead of presenting an old page as current.
