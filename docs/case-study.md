@@ -91,7 +91,7 @@ A follow-up commit (`2ceb501`) removed the second half of the trap: a branch tha
 
 `eval/` holds twenty question and expected-answer pairs over one committed three-page PDF, a runner that drives the deployed app through the same `/agent/chat` endpoint the browser uses, and a scorer that matches facts rather than calling another model. Seventeen questions ask for facts stated in the document; three ask for facts it does not contain (a CEO's compensation, a billing headcount, a 2031 offshore wind cost) and must be declined rather than guessed.
 
-Result on the live deployment, 11 December 2026, run `eval/results/run-2026-12-11T14-09-57-578Z.json`:
+Result on the live deployment, 11 December 2026, recorded locally with `eval/run-eval.mjs`:
 
 | | |
 | --- | --- |
