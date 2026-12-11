@@ -74,9 +74,14 @@ PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY`, `MONGODB_URI`
 | --- | --- | --- | --- |
 | POST | `/agent/documents` | multipart: `conversationId`, `file` (PDF) | `201 { document: { id, filename, pages, chunks, size, uploadedAt } }` |
 | GET | `/agent/documents?conversationId=` | | `{ enabled, limits: { maxMb, maxPages, maxDocuments }, documents }` |
+| GET | `/agent/documents/:id/pdf` | | The stored PDF itself, `Content-Type: application/pdf`, for previewing or downloading it again |
 | DELETE | `/agent/documents/:id` | | `{ deleted: true }` |
 
 Upload errors: `400 INVALID_PDF` (not a PDF by its bytes), `413 FILE_TOO_LARGE` / `PDF_TOO_LONG`, `422 PDF_NO_TEXT` (scanned, image-only) or `PDF_ENCRYPTED`, `409 TOO_MANY_DOCUMENTS`, `404` (conversation not yours). Indexing runs inside the request, so long PDFs can take several seconds.
+
+`POST /chat/save-message` also exists on the chat service, but it sits behind the
+internal service key and the gateway does not route it, so it is not part of this
+public surface.
 
 Ask questions with `agent: "rag"` on the chat endpoints. With `agent: "auto"` the router picks `rag` only when the conversation has a PDF.
 
