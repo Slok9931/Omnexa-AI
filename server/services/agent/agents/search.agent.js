@@ -1,4 +1,4 @@
-import { getRecentSearchTool, getSearchTool, getVendorSearchTool, vendorDomainFor } from '../config/tavily.js';
+import { getRecentSearchTool, getSearchTool, getVendorSearchTool, vendorFor } from '../config/tavily.js';
 import { getRuntime } from './runtime.js';
 
 const MAX_RESULTS = 5;
@@ -87,11 +87,13 @@ export const searchAgent = async (state, config) => {
     if (RECENCY_INTENT.test(state.rawPrompt)) {
       // Ask the vendor directly first: for "latest <product>" the release page on
       // the vendor's own site is the only place the current version is written.
-      const vendor = vendorDomainFor(state.rawPrompt);
+      const vendor = vendorFor(state.rawPrompt);
       if (vendor) {
         try {
-          const own = await getVendorSearchTool(vendor).invoke({
-            query: `${state.rawPrompt} release notes`,
+          // Aim at the page that states the current version when the table knows
+          // one; otherwise fall back to asking the domain for release notes.
+          const own = await getVendorSearchTool(vendor.domain).invoke({
+            query: vendor.page ? `${state.rawPrompt} ${vendor.page}` : `${state.rawPrompt} release notes`,
           });
           vendorUrls = new Set((own.results || []).map((result) => result.url));
           rawResults = [...(own.results || []), ...rawResults];
