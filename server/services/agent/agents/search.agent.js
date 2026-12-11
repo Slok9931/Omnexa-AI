@@ -49,11 +49,20 @@ const hostOf = (url = '') => {
 const matchesHost = (host, list) => list.some((domain) => host === domain || host.endsWith(`.${domain}`));
 
 /** Stable sort: trusted hosts first, weak hosts last, ties keep Tavily's order. */
-const rankBySource = (results) =>
+const rankBySource = (results, priority = new Set()) =>
   results
     .map((result, index) => {
       const host = hostOf(result.url);
-      const weight = matchesHost(host, WEAK_HOSTS) ? 2 : matchesHost(host, TRUSTED_HOSTS) ? 0 : 1;
+      // Pages fetched straight from the vendor outrank every other host, because
+      // for "latest <product>" that is the only place the current version is
+      // written down.
+      const weight = priority.has(result.url)
+        ? -1
+        : matchesHost(host, WEAK_HOSTS)
+          ? 2
+          : matchesHost(host, TRUSTED_HOSTS)
+            ? 0
+            : 1;
       return { result, index, weight };
     })
     .sort((a, b) => a.weight - b.weight || a.index - b.index)
@@ -74,6 +83,7 @@ export const searchAgent = async (state, config) => {
     // two-year-old page first, so ask again inside a 90-day window and put those
     // results in front. The general results stay as background, and duplicates
     // collapse below.
+    let vendorUrls = new Set();
     if (RECENCY_INTENT.test(state.rawPrompt)) {
       // Ask the vendor directly first: for "latest <product>" the release page on
       // the vendor's own site is the only place the current version is written.
@@ -83,6 +93,7 @@ export const searchAgent = async (state, config) => {
           const own = await getVendorSearchTool(vendor).invoke({
             query: `${state.rawPrompt} release notes`,
           });
+          vendorUrls = new Set((own.results || []).map((result) => result.url));
           rawResults = [...(own.results || []), ...rawResults];
         } catch (error) {
           console.error('Vendor search failed:', error.message); // eslint-disable-line no-console
@@ -109,7 +120,7 @@ export const searchAgent = async (state, config) => {
         return value;
       }
     };
-    const ranked = rankBySource(rawResults).filter(({ url }) =>
+    const ranked = rankBySource(rawResults, vendorUrls).filter(({ url }) =>
       url && !seen.has(urlKey(url)) ? seen.add(urlKey(url)) : false,
     );
     // When the best result comes from a trusted host, spend the remaining slots on
