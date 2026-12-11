@@ -1,9 +1,13 @@
-import { getSearchTool } from '../config/tavily.js';
+import { getRecentSearchTool, getSearchTool } from '../config/tavily.js';
 import { getRuntime } from './runtime.js';
 
 const MAX_RESULTS = 5;
 const MAX_CHARS = 1200;
 const SNIPPET_CHARS = 280;
+
+// Questions about the current state of something need pages from this year.
+const RECENCY_INTENT =
+  /\b(latest|newest|current|currently|today|this (?:week|month|year)|as of|most recent|just released|release date)\b/i;
 
 // Tavily's index carries syndicated posts and Q&A scrapers that repeat an old
 // answer verbatim, which is how a question about the current release ends up
@@ -65,8 +69,21 @@ export const searchAgent = async (state, config) => {
   emit('status', { message: 'Searching the web…' });
   try {
     const response = await getSearchTool().invoke({ query: state.rawPrompt });
+    let rawResults = response.results || [];
+    // "Latest", "current", "as of now": the default index will happily rank a
+    // two-year-old page first, so ask again inside a 90-day window and put those
+    // results in front. The general results stay as background, and duplicates
+    // collapse below.
+    if (RECENCY_INTENT.test(state.rawPrompt)) {
+      try {
+        const fresh = await getRecentSearchTool().invoke({ query: state.rawPrompt });
+        rawResults = [...(fresh.results || []), ...rawResults];
+      } catch (error) {
+        console.error('Recency search failed:', error.message); // eslint-disable-line no-console
+      }
+    }
     const seen = new Set();
-    const results = rankBySource(response.results || [])
+    const results = rankBySource(rawResults)
       .filter(({ url }) => (url && !seen.has(url) ? seen.add(url) : false))
       .slice(0, MAX_RESULTS)
       // The publication date travels with the text so the answer can say when a
