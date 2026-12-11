@@ -14,6 +14,20 @@ const loadMermaid = () => {
   return mermaidPromise;
 };
 
+const RESERVED_NODE_IDS = /\bend\b/;
+
+/**
+ * Mermaid keeps `end` for closing a subgraph, so a model that names a node `end`
+ * emits a diagram that can never parse. Rewrite only the positions where the
+ * word is unambiguously a node: a shape bracket after it, or an edge on either
+ * side. A bare `end` on its own line is left alone because that closes a subgraph.
+ */
+const repairReservedNodeIds = (source) =>
+  source
+    .replace(/\bend(?=\s*[[({>])/g, "endNode")
+    .replace(/(--+>|-\.->|==+>|---)\s*end\b/g, "$1 endNode")
+    .replace(/\bend(?=\s*(?:--+>|-\.->|==+>|---))/g, "endNode");
+
 /**
  * Renders a ```mermaid block as an SVG. Rendering is debounced because the code
  * arrives token by token while streaming; half-written diagrams simply keep
@@ -36,7 +50,24 @@ function MermaidDiagram({ code }) {
           setSvg(rendered);
           setFailed(false);
         }
-      } catch {
+      } catch (error) {
+        // The common failure is a node named `end`, which mermaid reserves. Retry
+        // once with those ids rewritten before giving up.
+        try {
+          const repaired = repairReservedNodeIds(code);
+          if (RESERVED_NODE_IDS.test(code) && repaired !== code) {
+            await mermaid.parse(repaired);
+            const { svg: rendered } = await mermaid.render(`${elementId}r`, repaired);
+            if (!cancelled) {
+              setSvg(rendered);
+              setFailed(false);
+            }
+            return;
+          }
+        } catch (retryError) {
+          console.warn("Mermaid render failed", retryError);
+        }
+        console.warn("Mermaid render failed", error);
         if (!cancelled) setFailed(true);
       }
     }, RENDER_DELAY_MS);
@@ -85,7 +116,7 @@ function MermaidDiagram({ code }) {
 
       {showSource ? (
         <div>
-          {failed && !svg && <p className="px-4 pt-3 text-xs text-amber-300/80">Rendering the diagram… if this stays, the syntax may be invalid.</p>}
+          {failed && !svg && <p className="px-4 pt-3 text-xs text-amber-300/80">This diagram could not be drawn from the code below.</p>}
           <pre className="overflow-x-auto p-4 text-[13px] leading-6 text-slate-200"><code className="font-mono">{code}</code></pre>
         </div>
       ) : svg ? (
