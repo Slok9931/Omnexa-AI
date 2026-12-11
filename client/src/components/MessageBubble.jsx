@@ -4,6 +4,7 @@ import Markdown from "./Markdown";
 import CopyButton from "./CopyButton";
 import SourceList from "./SourceList";
 import { getAgent } from "../utils/agents";
+import InfinityLoader from "./InfinityLoader";
 
 function Avatar() {
   return (
@@ -11,20 +12,6 @@ function Avatar() {
       aria-hidden="true"
     >
       <img src="/Logo.png" alt="Omnexa AI" className="h-8 w-8" />
-    </div>
-  );
-}
-
-function TypingIndicator() {
-  return (
-    <div role="status" aria-label="Assistant is typing" className="flex items-center gap-1 py-3">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          style={{ animationDelay: `${i * 150}ms` }}
-          className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 motion-reduce:animate-none"
-        />
-      ))}
     </div>
   );
 }
@@ -202,7 +189,7 @@ function MessageBubble({
           onOpen={setLightBox}
           onError={handleImageError}
         />
-        {showTyping ? <TypingIndicator /> : hasText && <Markdown content={content} />}
+        {showTyping ? <InfinityLoader label="Working on your request…" size="sm" className="py-2" /> : hasText && <Markdown content={content} />}
         <SourceList sources={sources} />
         {partial && !isStreaming && <p className="mt-2 text-xs text-slate-500">Response stopped.</p>}
         {hasText && !isStreaming && (

@@ -20,7 +20,9 @@ function App() {
   }, [dispatch]);
 
   useEffect(() => {
-    getCurrentUser().then((user) => dispatch(user ? setUser(user) : clearUser()));
+    getCurrentUser()
+      .then((user) => dispatch(user ? setUser(user) : clearUser()))
+      .catch(() => dispatch(clearUser()));
   }, [dispatch]);
 
   useEffect(() => {

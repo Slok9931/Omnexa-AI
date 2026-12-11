@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
 import { FileText, Lock, ShieldCheck } from "lucide-react";
 import { AGENTS, getAgent } from "../utils/agents";
+import InfinityLoader from "../components/InfinityLoader";
 
 /* ------------------------------------------------------------------ */
 /* Hero demo: a prompt is typed, then routed to the agent that fits.   */
@@ -88,8 +89,7 @@ function GoogleButton({ onSignIn, isSigningIn, className = "" }) {
       disabled={isSigningIn}
       className={`flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-white py-3 text-[15px] font-medium text-slate-900 shadow-sm transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:cursor-wait disabled:opacity-70 ${className}`}
     >
-      <FcGoogle size={20} aria-hidden="true" />
-      {isSigningIn ? "Signing in…" : "Continue with Google"}
+      {isSigningIn ? <InfinityLoader label="Signing in securely…" size="sm" className="text-slate-700" /> : <><FcGoogle size={20} aria-hidden="true" />Continue with Google</>}
     </button>
   );
 }

@@ -15,6 +15,7 @@ import Artifact from "../components/Artifact";
 import CommandPalette from "../components/CommandPalette";
 import SettingsModal from "../components/SettingsModal";
 import LoginPage from "./LoginPage";
+import InfinityLoader from "../components/InfinityLoader";
 
 const IGNORED_SIGN_IN_ERRORS = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request"]);
 
@@ -56,7 +57,7 @@ function Home() {
   };
 
   if (!checked) {
-    return <div role="status" aria-label="Loading" className="flex h-dvh items-center justify-center bg-[#0d0f14]"><img src="/Logo.png" alt="" className="h-12 animate-pulse motion-reduce:animate-none" /></div>;
+    return <div className="flex h-dvh items-center justify-center bg-[#0d0f14]"><InfinityLoader label="Preparing your workspace…" centered size="lg" /></div>;
   }
 
   return (

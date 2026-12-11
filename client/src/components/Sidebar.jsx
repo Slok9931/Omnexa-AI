@@ -16,6 +16,7 @@ import { pushToast, setSettingsOpen, setSidebarOpen } from "../redux/uiSlice";
 import { clearUser } from "../redux/userSlice";
 import { toApiError } from "../utils/apiError";
 import { groupConversations } from "../utils/groupConversations";
+import InfinityLoader from "./InfinityLoader";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -30,13 +31,17 @@ function Sidebar() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState({ query: "", list: null });
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [loadingConversations, setLoadingConversations] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   const fail = (error) => dispatch(pushToast({ type: "error", message: toApiError(error).message }));
 
   useEffect(() => {
+    setLoadingConversations(true);
     getConversations()
       .then((list) => dispatch(setConversations(list)))
-      .catch(fail);
+      .catch(fail)
+      .finally(() => setLoadingConversations(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
 
@@ -45,12 +50,17 @@ function Sidebar() {
   const results = trimmedQuery ? search.list : null;
 
   useEffect(() => {
-    if (!trimmedQuery) return undefined;
+    if (!trimmedQuery) {
+      setSearching(false);
+      return undefined;
+    }
     let cancelled = false;
     const timer = setTimeout(() => {
+      setSearching(true);
       getConversations(trimmedQuery)
         .then((list) => !cancelled && setSearch({ query: trimmedQuery, list }))
-        .catch((error) => !cancelled && fail(error));
+        .catch((error) => !cancelled && fail(error))
+        .finally(() => !cancelled && setSearching(false));
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;
@@ -171,7 +181,11 @@ function Sidebar() {
           )}
 
           <nav className="flex-1 overflow-y-auto px-2.5 pb-2 pt-2 scrollbar-none [&::-webkit-scrollbar]:hidden">
-            {results ? (
+            {searching ? (
+              !collapsed && <div className="px-2.5 py-4"><InfinityLoader size="sm" label="Searching conversations…" /></div>
+            ) : loadingConversations && conversations.length === 0 && !trimmedQuery ? (
+              !collapsed && <div className="px-2.5 py-4"><InfinityLoader size="sm" label="Loading your chats…" /></div>
+            ) : results ? (
               <>
                 {!collapsed && <SectionLabel>{visible.length ? `${visible.length} result${visible.length === 1 ? "" : "s"}` : "No matching chats"}</SectionLabel>}
                 {visible.map(renderItem)}
