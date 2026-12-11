@@ -171,9 +171,7 @@ const components = {
         className="my-4 h-auto max-w-full rounded-xl border border-white/10"
         {...props}
       />
-    ) : (
-      <span className="text-slate-400">{alt || "Image"}</span>
-    ),
+    ) : null,
 };
 
 const remarkPlugins = [remarkGfm];
