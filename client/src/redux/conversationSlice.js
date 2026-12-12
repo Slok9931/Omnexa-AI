@@ -1,11 +1,23 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { sortConversations } from "../utils/groupConversations";
 
+export const CONTEXT_LOCKS_STORAGE_KEY = "omnexa.context-locked-conversations";
+
+const readContextLockedIds = () => {
+  try {
+    const ids = JSON.parse(globalThis.localStorage?.getItem(CONTEXT_LOCKS_STORAGE_KEY) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 const conversationSlice = createSlice({
   name: "conversation",
   initialState: {
     conversations: [],
     selectedConversation: null,
+    contextLockedIds: readContextLockedIds(),
   },
   reducers: {
     setConversations: (state, action) => {
@@ -16,6 +28,12 @@ const conversationSlice = createSlice({
     },
     setSelectedConversation: (state, action) => {
       state.selectedConversation = action.payload;
+    },
+    lockConversationContext: (state, action) => {
+      if (!state.contextLockedIds.includes(action.payload)) state.contextLockedIds.push(action.payload);
+    },
+    clearContextLocks: (state) => {
+      state.contextLockedIds = [];
     },
     /** Merge changes (title, pinned, ...) into a conversation everywhere it appears. */
     patchConversation: (state, action) => {
@@ -48,6 +66,8 @@ export const {
   setConversations,
   addConversation,
   setSelectedConversation,
+  lockConversationContext,
+  clearContextLocks,
   patchConversation,
   setConversationTitle,
   touchConversation,

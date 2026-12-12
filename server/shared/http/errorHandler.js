@@ -21,9 +21,20 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
       details: error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
     };
   }
+  const providerMessage = error?.error?.error?.message ?? error?.error?.message ?? error?.message ?? '';
+  const providerCode = error?.error?.error?.code ?? error?.error?.code ?? error?.code;
+  if (
+    (error?.status === 400 || error?.status === 413) &&
+    (providerCode === 'context_length_exceeded' ||
+      /maximum context length|context length.{0,30}(?:exceed|limit)|prompt is too long/i.test(providerMessage))
+  ) {
+    return {
+      status: 409,
+      code: 'AI_CONTEXT_LIMIT',
+      message: "This conversation has reached the model's context window. Start a new chat to continue.",
+    };
+  }
   if (error?.status === 429) {
-    const providerMessage = error?.error?.error?.message ?? error?.error?.message ?? error?.message ?? '';
-    const providerCode = error?.error?.code ?? error?.code;
     const isProviderRateLimit =
       /RateLimit/i.test(error?.name ?? '') ||
       error?.rateLimitType ||

@@ -5,6 +5,8 @@ import { createConversation } from "../features/conversations";
 import { getMessages } from "../features/messages";
 import {
   addConversation,
+  CONTEXT_LOCKS_STORAGE_KEY,
+  lockConversationContext,
   setConversationTitle,
   setSelectedConversation,
   touchConversation,
@@ -45,9 +47,21 @@ const localId = () => `local-${crypto.randomUUID()}`;
 export function useChatStream() {
   const dispatch = useDispatch();
   const store = useStore();
+  const lockContext = useCallback((conversationId) => {
+    dispatch(lockConversationContext(conversationId));
+    try {
+      const ids = JSON.parse(window.localStorage.getItem(CONTEXT_LOCKS_STORAGE_KEY) ?? "[]");
+      if (!ids.includes(conversationId)) {
+        window.localStorage.setItem(CONTEXT_LOCKS_STORAGE_KEY, JSON.stringify([...ids, conversationId]));
+      }
+    } catch {
+      // The in-memory lock still works when browser storage is unavailable.
+    }
+  }, [dispatch]);
 
   const run = useCallback(
     async ({ conversation, payload, userMessageId }) => {
+      if (store.getState().conversation.contextLockedIds.includes(conversation?._id)) return;
       const controller = new AbortController();
       activeController = controller;
       lastFailure = null;
@@ -69,6 +83,7 @@ export function useChatStream() {
       let finished = false;
       let streamStarted = false;
       let failure = null;
+      let failureCode = null;
 
       const onEvent = ({ event, data }) => {
         streamStarted = true;
@@ -103,11 +118,17 @@ export function useChatStream() {
             dispatch(setConversationTitle({ id: conversation._id, title: data.title }));
             break;
           case "error":
-            failure = data.code === "AI_RATE_LIMITED"
-              ? data.retryAfterSeconds
-                ? `The AI service is at its token rate limit. Please try again in about ${data.retryAfterSeconds} seconds.`
-                : "The AI service is at its token rate limit. Please wait a moment and try again."
-              : data.message;
+            failureCode = data.code ?? null;
+            if (failureCode === "AI_CONTEXT_LIMIT") {
+              lockContext(conversation._id);
+              failure = data.message;
+            } else {
+              failure = failureCode === "AI_RATE_LIMITED"
+                ? data.retryAfterSeconds
+                  ? `The AI service is at its token rate limit. Please try again in about ${data.retryAfterSeconds} seconds.`
+                  : "The AI service is at its token rate limit. Please wait a moment and try again."
+                : data.message;
+            }
             break;
           default:
         }
@@ -138,21 +159,24 @@ export function useChatStream() {
           return;
         }
         const apiError = toApiError(error);
+        failureCode = apiError.code ?? null;
+        if (failureCode === "AI_CONTEXT_LIMIT") lockContext(conversation._id);
         failure = apiError.retryAfter ? `${apiError.message} (try again in ${apiError.retryAfter}s)` : apiError.message;
         // A request rejected before streaming began never reached the model.
-        if (!streamStarted) lastFailure = { payload, userMessageId, saved: false, conversation };
+        if (!streamStarted && failureCode !== "AI_CONTEXT_LIMIT") lastFailure = { payload, userMessageId, saved: false, conversation };
       } finally {
         if (activeController === controller) activeController = null;
       }
 
       if (failure) {
         flush();
-        lastFailure ??= { payload, userMessageId, saved: true, conversation };
-        dispatch(failStream(failure));
+        if (failureCode === "AI_CONTEXT_LIMIT") lastFailure = null;
+        else lastFailure ??= { payload, userMessageId, saved: true, conversation };
+        dispatch(failStream({ message: failure, code: failureCode }));
         dispatch(pushToast({ type: "error", message: failure }));
       }
     },
-    [dispatch, store],
+    [dispatch, store, lockContext],
   );
 
   /**
@@ -162,6 +186,7 @@ export function useChatStream() {
    */
   const ensureConversation = useCallback(async () => {
     const existing = store.getState().conversation.selectedConversation;
+    if (existing?._id && store.getState().conversation.contextLockedIds.includes(existing._id)) return null;
     if (existing?._id) return existing;
 
     let conversation;
@@ -183,6 +208,8 @@ export function useChatStream() {
   const send = useCallback(
     async ({ prompt, agent = "auto", attachments = [] }) => {
       if (store.getState().message.stream.active) return false;
+      const selectedId = store.getState().conversation.selectedConversation?._id;
+      if (store.getState().conversation.contextLockedIds.includes(selectedId)) return false;
 
       const conversation = await ensureConversation();
       if (!conversation) return false;
@@ -210,7 +237,7 @@ export function useChatStream() {
     const state = store.getState();
     const conversation = state.conversation.selectedConversation;
     const last = state.message.messages.at(-1);
-    if (!conversation?._id || state.message.stream.active || last?.role !== "assistant") return;
+    if (!conversation?._id || state.conversation.contextLockedIds.includes(conversation._id) || state.message.stream.active || last?.role !== "assistant") return;
 
     dispatch(removeTrailingAssistantMessages());
     await run({
@@ -221,7 +248,7 @@ export function useChatStream() {
 
   const retry = useCallback(async () => {
     const failed = lastFailure;
-    if (!failed || store.getState().message.stream.active) return;
+    if (!failed || store.getState().message.stream.active || store.getState().conversation.contextLockedIds.includes(failed.conversation?._id)) return;
     dispatch(clearStreamError());
 
     if (failed.saved) {

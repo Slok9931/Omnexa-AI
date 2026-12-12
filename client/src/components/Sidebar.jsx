@@ -6,6 +6,8 @@ import ConfirmDialog from "./ConfirmDialog";
 import { deleteConversation, getConversations, updateConversation } from "../features/conversations";
 import { logOut } from "../features/session";
 import {
+  clearContextLocks,
+  CONTEXT_LOCKS_STORAGE_KEY,
   patchConversation,
   removeConversation,
   setConversations,
@@ -113,6 +115,12 @@ function Sidebar() {
 
   const signOut = () => {
     logOut();
+    dispatch(clearContextLocks());
+    try {
+      window.localStorage.removeItem(CONTEXT_LOCKS_STORAGE_KEY);
+    } catch {
+      // The in-memory lock state has already been cleared.
+    }
     dispatch(clearUser());
     dispatch(setConversations([]));
     dispatch(setSelectedConversation(null));

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
+import { Mic, MicOff, Paperclip, Plus, Send, Square, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import DocumentChips from "./DocumentChips";
 import { useChatStream } from "../hooks/useChatStream";
 import { useDocuments } from "../hooks/useDocuments";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
-import { pushToast } from "../redux/uiSlice";
+import { pushToast, setSidebarOpen } from "../redux/uiSlice";
+import { setSelectedConversation } from "../redux/conversationSlice";
 import { AGENTS } from "../utils/agents";
 import { ATTACHMENT_ACCEPT, isPdfFile, readAttachment, validateFiles } from "../utils/attachments";
 
@@ -16,7 +17,7 @@ function ChatInput() {
   const dispatch = useDispatch();
   const { send, stop } = useChatStream();
   const { upload: uploadPdf } = useDocuments();
-  const { selectedConversation } = useSelector((state) => state.conversation);
+  const { selectedConversation, contextLockedIds } = useSelector((state) => state.conversation);
   const { items: documents } = useSelector((state) => state.document);
   const { stream } = useSelector((state) => state.message);
   const { defaultAgent } = useSelector((state) => state.user.preferences);
@@ -37,6 +38,7 @@ function ChatInput() {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
   const isStreaming = stream.active;
+  const contextLocked = Boolean(selectedConversation?._id && contextLockedIds.includes(selectedConversation._id));
 
   // Refocus the box when the user starts or switches chats.
   useEffect(() => {
@@ -56,6 +58,7 @@ function ChatInput() {
   });
 
   const addFiles = async (picked) => {
+    if (contextLocked) return;
     // PDFs are indexed on the server for PDF Q&A; everything else is read as text context.
     const pdfs = picked.filter(isPdfFile);
     const incoming = picked.filter((file) => !isPdfFile(file));
@@ -78,7 +81,7 @@ function ChatInput() {
 
   const submit = async () => {
     const prompt = value.trim();
-    if (!prompt || isStreaming) return;
+    if (!prompt || isStreaming || contextLocked) return;
     stopVoice();
 
     const attachments = files;
@@ -92,17 +95,37 @@ function ChatInput() {
     }
   };
 
-  const canSend = value.trim().length > 0 && !isStreaming;
+  const canSend = value.trim().length > 0 && !isStreaming && !contextLocked;
 
   return (
     <div className="w-full overflow-hidden bg-[#0d0f14] px-3 py-4 md:px-5">
+      {contextLocked && (
+        <div role="status" className="mx-auto mb-3 flex max-w-4xl flex-col gap-3 rounded-xl border border-amber-300/15 bg-amber-300/6 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-amber-100">This conversation has reached its context window.</p>
+            <p className="mt-0.5 text-xs text-amber-100/60">Start a new chat to continue.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              dispatch(setSelectedConversation(null));
+              dispatch(setSidebarOpen(false));
+            }}
+            className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-amber-200/10 px-3 py-2 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-200/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
+          >
+            <Plus size={14} aria-hidden="true" /> New chat
+          </button>
+        </div>
+      )}
       <div
         onDragOver={(event) => {
+          if (contextLocked) return;
           event.preventDefault();
           setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => {
+          if (contextLocked) return;
           event.preventDefault();
           setDragging(false);
           addFiles([...event.dataTransfer.files]);
@@ -116,8 +139,9 @@ function ChatInput() {
               type="button"
               title={agent.hint}
               aria-pressed={selectedAgent === agent.id}
+              disabled={contextLocked}
               onClick={() => setSelectedAgent(agent.id)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${selectedAgent === agent.id ? "border-transparent bg-linear-to-r from-indigo-500 to-violet-600 text-white shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "border-white/6 bg-white/3 text-slate-400 hover:bg-white/7"}`}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-50 ${selectedAgent === agent.id ? "border-transparent bg-linear-to-r from-indigo-500 to-violet-600 text-white shadow-[0_1px_8px_rgba(99,102,241,.35)]" : "border-white/6 bg-white/3 text-slate-400 hover:bg-white/7"}`}
             >
               <agent.icon size={16} aria-hidden="true" />
               {agent.label}
@@ -149,8 +173,9 @@ function ChatInput() {
         <textarea
           ref={textareaRef}
           aria-label="Message"
+          disabled={contextLocked}
           className="chat-prompt w-full resize-none bg-transparent text-[14px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 scrollbar-none [&::-webkit-scrollbar]:hidden"
-          placeholder={listening ? "Listening…" : selectedAgent === "rag" ? "Ask a question about your PDF…" : "Ask anything…  (Shift+Enter for a new line)"}
+          placeholder={contextLocked ? "This conversation is locked. Start a new chat to continue." : listening ? "Listening…" : selectedAgent === "rag" ? "Ask a question about your PDF…" : "Ask anything…  (Shift+Enter for a new line)"}
           rows={2}
           maxLength={MAX_PROMPT_CHARS}
           value={value}
@@ -170,6 +195,7 @@ function ChatInput() {
               type="file"
               multiple
               hidden
+              disabled={contextLocked}
               accept={ATTACHMENT_ACCEPT}
               onChange={(event) => {
                 addFiles([...event.target.files]);
@@ -180,8 +206,9 @@ function ChatInput() {
               type="button"
               aria-label="Attach files or a PDF"
               title="Attach a PDF to chat with it, or text and code files"
+              disabled={contextLocked}
               onClick={() => fileInputRef.current.click()}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-all duration-150 hover:scale-105 hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-all duration-150 hover:scale-105 hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Paperclip size={16} />
             </button>
@@ -197,6 +224,7 @@ function ChatInput() {
                 aria-label={listening ? "Stop voice input" : "Start voice input"}
                 aria-pressed={listening}
                 title={listening ? "Stop voice input" : "Dictate"}
+                disabled={contextLocked}
                 onClick={toggleVoice}
                 className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-all duration-150 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${listening ? "animate-pulse bg-red-500/20 text-red-300 motion-reduce:animate-none" : "text-slate-500 hover:text-slate-300"}`}
               >

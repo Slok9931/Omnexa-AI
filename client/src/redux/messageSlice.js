@@ -1,6 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const idleStream = { active: false, text: "", agent: null, status: null, sources: [], error: null };
+const idleStream = { active: false, text: "", agent: null, status: null, sources: [], error: null, errorCode: null };
 
 const isOpenable = (artifact) =>
   artifact.files?.length || (["pdf", "pptx"].includes(artifact.format) && artifact.url);
@@ -84,10 +84,18 @@ const messageSlice = createSlice({
     },
     /** Keeps what was generated so far visible next to the error. */
     failStream: (state, action) => {
-      state.stream = { ...state.stream, active: false, status: null, error: action.payload };
+      const result = typeof action.payload === "string" ? { message: action.payload } : action.payload;
+      state.stream = {
+        ...state.stream,
+        active: false,
+        status: null,
+        error: result.message,
+        errorCode: result.code ?? null,
+      };
     },
     clearStreamError: (state) => {
       state.stream.error = null;
+      state.stream.errorCode = null;
     },
   },
 });

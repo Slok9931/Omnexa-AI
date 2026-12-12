@@ -46,7 +46,7 @@ function EmptyState({ onPick }) {
 function ChatMessage() {
   const dispatch = useDispatch();
   const { send, regenerate, retry } = useChatStream();
-  const { selectedConversation } = useSelector((state) => state.conversation);
+  const { selectedConversation, contextLockedIds } = useSelector((state) => state.conversation);
   const { messages, stream } = useSelector((state) => state.message);
 
   const scrollerRef = useRef(null);
@@ -105,6 +105,7 @@ function ChatMessage() {
   };
 
   const lastIndex = messages.length - 1;
+  const contextLocked = Boolean(selectedConversation?._id && contextLockedIds.includes(selectedConversation._id));
   const showStreamBubble = stream.active || (stream.error && stream.text);
 
   return (
@@ -133,7 +134,7 @@ function ChatMessage() {
                     feedback={message.feedback}
                     agent={message.agent}
                     partial={message.partial}
-                    canRegenerate={message.role === "assistant" && index === lastIndex && !stream.active}
+                    canRegenerate={message.role === "assistant" && index === lastIndex && !stream.active && !contextLocked}
                     onRegenerate={regenerate}
                     onFeedback={message.role === "assistant" && !isLocal ? (next) => handleFeedback(message, next) : undefined}
                   />
@@ -158,13 +159,13 @@ function ChatMessage() {
                 <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p>{stream.error}</p>
-                  <button
+                  {!contextLocked && <button
                     type="button"
                     onClick={retry}
                     className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                   >
                     <RefreshCw size={13} aria-hidden="true" /> Try again
-                  </button>
+                  </button>}
                 </div>
               </div>
             )}
