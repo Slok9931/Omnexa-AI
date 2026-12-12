@@ -15,8 +15,11 @@ const STICK_THRESHOLD_PX = 120;
 function EmptyState({ onPick }) {
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-4 text-center">
-      <img src="/Logo.png" alt="" className="mx-auto h-12" />
-      <img src="/Name.png" alt="Omnexa AI" className="mx-auto h-12" />
+      {/* The header carries the brand on narrow screens, so the hero is desktop-only. */}
+      <div className="hidden flex-col items-center gap-4 sm:flex">
+        <img src="/Logo.png" alt="" className="mx-auto h-12" />
+        <img src="/Name.png" alt="Omnexa AI" className="mx-auto h-12" />
+      </div>
       <p className="text-[15px] font-semibold tracking-tight text-slate-400">How can I assist you today?</p>
       <p className="max-w-sm text-[13px] leading-relaxed text-slate-600">
         Ask anything, or try an agent: search the web with sources, draw diagrams, build projects, and generate PDFs and decks.
