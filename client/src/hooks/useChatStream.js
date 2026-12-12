@@ -103,7 +103,11 @@ export function useChatStream() {
             dispatch(setConversationTitle({ id: conversation._id, title: data.title }));
             break;
           case "error":
-            failure = data.message;
+            failure = data.code === "AI_RATE_LIMITED"
+              ? data.retryAfterSeconds
+                ? `The AI service is at its token rate limit. Please try again in about ${data.retryAfterSeconds} seconds.`
+                : "The AI service is at its token rate limit. Please wait a moment and try again."
+              : data.message;
             break;
           default:
         }

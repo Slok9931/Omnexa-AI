@@ -79,10 +79,17 @@ export const createAgentController = ({ turns, logger }) => ({
       }
     } catch (error) {
       if (!abort.signal.aborted) {
-        const { message, code, status } = normalizeError(error, { exposeInternals: false });
+        const normalized = normalizeError(error, { exposeInternals: false });
+        const { message, code, status } = normalized;
         logger.error({ err: error, requestId: req.id }, 'agent turn failed');
         // A 4xx message is written for the user; a 5xx one is plumbing, so it stays in the log.
-        sse.send('error', { message: status < 500 ? message : FAILURE_REPLY, code, status });
+        const retryAfterSeconds = normalized.details?.retryAfterSeconds;
+        sse.send('error', {
+          message: status < 500 ? message : FAILURE_REPLY,
+          code,
+          status,
+          ...(retryAfterSeconds && { retryAfterSeconds }),
+        });
       }
     } finally {
       if (titlePromise) {

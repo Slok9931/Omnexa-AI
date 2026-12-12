@@ -21,6 +21,33 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
       details: error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
     };
   }
+  if (error?.status === 429) {
+    const providerMessage = error?.error?.error?.message ?? error?.error?.message ?? error?.message ?? '';
+    const providerCode = error?.error?.code ?? error?.code;
+    const isProviderRateLimit =
+      /RateLimit/i.test(error?.name ?? '') ||
+      error?.rateLimitType ||
+      error?.rateLimitReason ||
+      providerCode === 'rate_limit_exceeded' ||
+      /rate limit reached|tokens per minute/i.test(providerMessage);
+    if (!isProviderRateLimit) {
+      return { status: 429, code: 'RATE_LIMITED', message: 'Too many requests' };
+    }
+
+    const retryHeader = Number(error?.headers?.['retry-after'] ?? error?.headers?.get?.('retry-after'));
+    const retryMatch = /try again in\s+(\d+(?:\.\d+)?)\s*s/i.exec(providerMessage);
+    const retryAfterSeconds = retryHeader > 0
+      ? Math.ceil(retryHeader)
+      : retryMatch
+        ? Math.max(1, Math.ceil(Number(retryMatch[1])))
+        : undefined;
+    return {
+      status: 429,
+      code: 'AI_RATE_LIMITED',
+      message: 'The AI service is at its token rate limit. Please try again shortly.',
+      ...(retryAfterSeconds && { details: { retryAfterSeconds } }),
+    };
+  }
   if (error?.type === 'entity.parse.failed') {
     return { status: 400, code: 'INVALID_JSON', message: 'Request body is not valid JSON' };
   }
