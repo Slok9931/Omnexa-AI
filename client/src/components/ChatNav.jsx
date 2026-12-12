@@ -13,10 +13,18 @@ function ChatNav() {
   const { messages } = useSelector((state) => state.message);
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2.5 bg-[#0d0f14] px-3 md:px-5">
+    <header className="relative flex h-16 shrink-0 items-center gap-2.5 bg-[#0d0f14] px-3 md:px-5">
       <button type="button" aria-label="Open sidebar" onClick={() => dispatch(setSidebarOpen(true))} className={`${navButton} lg:hidden`}>
         <Menu size={20} />
       </button>
+
+      {/* Narrow screens get the brand here, centred, instead of on the new-chat screen. */}
+      {!selectedConversation && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 sm:hidden">
+          <img src="/Logo.png" alt="" className="h-7 w-7" />
+          <img src="/Name.png" alt="Omnexa AI" className="h-5 w-auto" />
+        </div>
+      )}
 
       {selectedConversation && (
         <>
