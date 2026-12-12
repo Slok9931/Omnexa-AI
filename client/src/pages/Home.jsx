@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signInWithPopup } from "firebase/auth";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { auth, googleProvider } from "../utils/firebase";
@@ -23,9 +23,14 @@ function Home() {
   const dispatch = useDispatch();
   const store = useStore();
   const { user, checked } = useSelector((state) => state.user);
+  const conversationTitle = useSelector((state) => state.conversation.selectedConversation?.title);
   const { paletteOpen, settingsOpen } = useSelector((state) => state.ui);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const signInInProgress = useRef(false);
+
+  useEffect(() => {
+    document.title = conversationTitle ? `${conversationTitle} | Omnexa AI` : "Omnexa AI";
+  }, [conversationTitle]);
 
   useHotkeys({
     "mod+k": () => user && dispatch(setPaletteOpen(!store.getState().ui.paletteOpen)),
