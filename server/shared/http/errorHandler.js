@@ -21,17 +21,21 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
       details: error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
     };
   }
-  const providerMessage = error?.error?.error?.message ?? error?.error?.message ?? error?.message ?? '';
+  const providerMessage =
+    error?.error?.error?.message ?? error?.error?.message ?? error?.message ?? '';
   const providerCode = error?.error?.error?.code ?? error?.error?.code ?? error?.code;
   if (
     (error?.status === 400 || error?.status === 413) &&
     (providerCode === 'context_length_exceeded' ||
-      /maximum context length|context length.{0,30}(?:exceed|limit)|prompt is too long/i.test(providerMessage))
+      /maximum context length|context length.{0,30}(?:exceed|limit)|prompt is too long/i.test(
+        providerMessage,
+      ))
   ) {
     return {
       status: 409,
       code: 'AI_CONTEXT_LIMIT',
-      message: "This conversation has reached the model's context window. Start a new chat to continue.",
+      message:
+        "This conversation has reached the model's context window. Start a new chat to continue.",
     };
   }
   if (error?.status === 429) {
@@ -45,13 +49,16 @@ export const normalizeError = (error, { exposeInternals = false } = {}) => {
       return { status: 429, code: 'RATE_LIMITED', message: 'Too many requests' };
     }
 
-    const retryHeader = Number(error?.headers?.['retry-after'] ?? error?.headers?.get?.('retry-after'));
+    const retryHeader = Number(
+      error?.headers?.['retry-after'] ?? error?.headers?.get?.('retry-after'),
+    );
     const retryMatch = /try again in\s+(\d+(?:\.\d+)?)\s*s/i.exec(providerMessage);
-    const retryAfterSeconds = retryHeader > 0
-      ? Math.ceil(retryHeader)
-      : retryMatch
-        ? Math.max(1, Math.ceil(Number(retryMatch[1])))
-        : undefined;
+    const retryAfterSeconds =
+      retryHeader > 0
+        ? Math.ceil(retryHeader)
+        : retryMatch
+          ? Math.max(1, Math.ceil(Number(retryMatch[1])))
+          : undefined;
     return {
       status: 429,
       code: 'AI_RATE_LIMITED',
