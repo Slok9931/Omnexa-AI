@@ -149,7 +149,7 @@ function ChatInput() {
         <textarea
           ref={textareaRef}
           aria-label="Message"
-          className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 scrollbar-none [&::-webkit-scrollbar]:hidden"
+          className="chat-prompt w-full resize-none bg-transparent text-[14px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 scrollbar-none [&::-webkit-scrollbar]:hidden"
           placeholder={listening ? "Listening…" : selectedAgent === "rag" ? "Ask a question about your PDF…" : "Ask anything…  (Shift+Enter for a new line)"}
           rows={2}
           maxLength={MAX_PROMPT_CHARS}

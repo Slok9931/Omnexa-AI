@@ -10,3 +10,7 @@
   outline: 2px solid #b9a7ff;
   outline-offset: 2px;
 }
+
+.chat-prompt:focus-visible {
+  outline: none;
+}
