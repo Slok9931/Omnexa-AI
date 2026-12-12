@@ -5,3 +5,8 @@
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Sora", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }
+
+:focus-visible {
+  outline: 2px solid #b9a7ff;
+  outline-offset: 2px;
+}

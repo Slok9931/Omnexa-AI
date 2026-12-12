@@ -1,84 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
-import { FileText, Lock, ShieldCheck } from "lucide-react";
-import { AGENTS, getAgent } from "../utils/agents";
+import { FileText, Lock, Play, ShieldCheck } from "lucide-react";
+import { AGENTS } from "../utils/agents";
 import InfinityLoader from "../components/InfinityLoader";
 
-/* ------------------------------------------------------------------ */
-/* Hero demo: a prompt is typed, then routed to the agent that fits.   */
-/* ------------------------------------------------------------------ */
-
-const DEMOS = [
-  { agent: "search", prompt: "What are the biggest AI stories this week?", result: "Answer with numbered, cited web sources" },
-  { agent: "rag", prompt: "What does the termination clause in my contract say?", result: "Answered from your PDF, cites contract.pdf · p. 12" },
-  { agent: "diagram", prompt: "Draw a sequence diagram of an OAuth 2.0 login", result: "Mermaid diagram, rendered inline, exports as SVG" },
-  { agent: "ppt", prompt: "Make a 6-slide pitch deck for a language-learning app", result: "PowerPoint deck with editable charts, ready to download" },
-  { agent: "coding", prompt: "Build a Pomodoro timer with start, pause and reset", result: "Multi-file project with live preview and ZIP download" },
-];
-
-const TYPE_MS = 32;
-const HOLD_MS = 2600;
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-function RoutingDemo() {
-  const [index, setIndex] = useState(0);
-  const [typed, setTyped] = useState(0);
-  const [still] = useState(prefersReducedMotion);
-
-  const demo = DEMOS[index];
-  const done = still || typed >= demo.prompt.length;
-  const agent = getAgent(demo.agent);
-  const Icon = agent.icon;
-
-  useEffect(() => {
-    if (still) return undefined;
-    if (typed < demo.prompt.length) {
-      const timer = setTimeout(() => setTyped((n) => n + 1), TYPE_MS);
-      return () => clearTimeout(timer);
-    }
-    const timer = setTimeout(() => {
-      setIndex((i) => (i + 1) % DEMOS.length);
-      setTyped(0);
-    }, HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [typed, demo.prompt.length, still]);
-
-  return (
-    <div
-      className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a0b10]/80 shadow-[0_30px_80px_-30px_rgba(124,92,255,0.45)]"
-      aria-label="Example: Omnexa routes a request to the right agent"
-      role="group"
-    >
-      <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5 text-xs text-slate-400">
-        <span className="size-2 rounded-full bg-[#7c5cff]" />
-        Omnexa · Auto
-      </div>
-
-      <div className="min-h-44 px-5 py-5 sm:min-h-40">
-        <p className="min-h-14 text-[15px] leading-relaxed text-slate-100 sm:text-base">
-          {still ? demo.prompt : demo.prompt.slice(0, typed)}
-          {!done && <span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 bg-violet-300" aria-hidden="true" />}
-        </p>
-
-        <div
-          className={`mt-4 flex flex-col gap-2 transition-all duration-300 motion-reduce:transition-none ${done ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}
-          aria-live="polite"
-        >
-          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#7c5cff]/15 px-3 py-1 text-[13px] font-medium text-violet-200 ring-1 ring-[#7c5cff]/40">
-            <Icon size={14} aria-hidden="true" />
-            Sent to {agent.label}
-          </span>
-          <p className="text-[13px] text-slate-400">{demo.result}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
+const VIDEO_SRC = "/omnexa-promo.mp4";
+const POSTER_SRC = "/omnexa-promo-poster.jpg";
 
 /* ------------------------------------------------------------------ */
-/* Sign-in controls (shared by the desktop panel and the mobile bar)   */
+/* Sign-in button (used in the nav, hero, closing band and mobile bar) */
 /* ------------------------------------------------------------------ */
 
 function GoogleButton({ onSignIn, isSigningIn, className = "" }) {
@@ -87,157 +17,230 @@ function GoogleButton({ onSignIn, isSigningIn, className = "" }) {
       type="button"
       onClick={onSignIn}
       disabled={isSigningIn}
-      className={`flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-white py-3 text-[15px] font-medium text-slate-900 shadow-sm transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:cursor-wait disabled:opacity-70 ${className}`}
+      className={`flex cursor-pointer items-center justify-center gap-3 rounded-xl bg-white px-6 py-3 text-[15px] font-medium text-slate-900 shadow-sm transition-colors duration-150 hover:bg-slate-100 disabled:cursor-wait disabled:opacity-70 ${className}`}
     >
-      {isSigningIn ? <InfinityLoader label="Signing in securely…" size="sm" className="text-slate-700" /> : <><FcGoogle size={20} aria-hidden="true" />Continue with Google</>}
+      {isSigningIn ? (
+        <InfinityLoader label="Signing in securely…" size="sm" className="text-slate-700" />
+      ) : (
+        <>
+          <FcGoogle size={20} aria-hidden="true" />
+          Continue with Google
+        </>
+      )}
     </button>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Landing content                                                     */
+/* Hero: the product itself. Pick a request, watch it get routed.      */
 /* ------------------------------------------------------------------ */
 
-const STEPS = [
-  { title: "Ask in plain language", body: "Type, dictate, drop in a PDF or attach a code file. No menus to learn." },
-  { title: "Omnexa picks the specialist", body: "Clear-cut requests are routed by rules. Ambiguous ones go to a validated router. You can also choose the agent yourself." },
-  { title: "Watch it work, then keep the result", body: "Replies stream live. Stop or regenerate any time, then download files, copy code or export the chat." },
-];
+const DEMOS = {
+  chat: { prompt: "Explain how a database index speeds up a query", out: "A streamed, step-by-step explanation you can keep asking about.", tags: [] },
+  coding: { prompt: "Build a Pomodoro timer with start, pause and reset", out: "A multi-file project with live preview and ZIP download.", tags: ["index.html", "style.css", "app.js"] },
+  search: { prompt: "What are the biggest AI stories this week?", out: "A short answer built from the live web, with numbered sources.", tags: ["[1]", "[2]", "[3]"] },
+  diagram: { prompt: "Draw a sequence diagram of an OAuth 2.0 login", out: "A Mermaid diagram rendered in the chat. Export it as SVG.", tags: ["Mermaid", "SVG"] },
+  rag: { prompt: "What does the termination clause in my contract say?", out: "Answered only from your PDF, with the page it came from.", tags: ["contract.pdf · p. 12"] },
+  pdf: { prompt: "Make a PDF study guide on the French Revolution", out: "A formatted document, hosted so you can download it.", tags: ["PDF", "Sources section"] },
+  ppt: { prompt: "Make a 6-slide pitch deck for a language-learning app", out: "A PowerPoint deck with native, editable charts.", tags: ["6 slides", "PPTX"] },
+  image: { prompt: "A neon city skyline at dusk, synthwave", out: "The model refines your prompt, then the picture appears in the chat.", tags: ["Image"] },
+};
+const DEMO_AGENTS = AGENTS.filter((a) => a.id !== "auto");
 
-const DETAILS = [
-  {
-    title: "Answers that show their sources",
-    body: "Web answers carry numbered citations. Questions about your PDFs cite the exact page, so you can check every claim.",
-  },
-  {
-    title: "Real documents, not just text",
-    body: "Generate formatted PDFs and PowerPoint decks with bar, line, pie and doughnut charts. Charts only use data from your request, attachments or research. Figures are never invented.",
-  },
-  {
-    title: "Research before it writes",
-    body: "Ask for a PDF about a person or topic and Omnexa searches the web first, then lists its sources in the file. Generic requests skip the search.",
-  },
-];
+const TYPE_MS = 30;
+const HOLD_MS = 3200;
+const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function LandingContent() {
+function RoutingDemo() {
+  const [index, setIndex] = useState(2);
+  const [typed, setTyped] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const [still] = useState(prefersReducedMotion);
+
+  const agent = DEMO_AGENTS[index];
+  const demo = DEMOS[agent.id];
+  const done = still || typed >= demo.prompt.length;
+  const Icon = agent.icon;
+
+  useEffect(() => {
+    if (still) return undefined;
+    if (typed < demo.prompt.length) {
+      const t = setTimeout(() => setTyped((n) => n + 1), TYPE_MS);
+      return () => clearTimeout(t);
+    }
+    if (!auto) return undefined;
+    const t = setTimeout(() => {
+      setIndex((i) => (i + 1) % DEMO_AGENTS.length);
+      setTyped(0);
+    }, HOLD_MS);
+    return () => clearTimeout(t);
+  }, [typed, demo.prompt.length, still, auto]);
+
+  const pick = (i) => {
+    setAuto(false);
+    setIndex(i);
+    setTyped(0);
+  };
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-24 px-6 pt-8 pb-32 sm:px-10 sm:pt-10 lg:max-w-3xl lg:gap-32 lg:px-14 lg:pb-24 scrollbar-none [&::-webkit-scrollbar]:hidden">
-      {/* Hero */}
-      <section className="flex flex-col gap-10 pt-6 sm:pt-10" aria-labelledby="hero-title">
-        <img src="/Name.png" alt="Omnexa AI" className="h-12 w-auto self-start sm:h-14" />
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a0b10] shadow-[0_40px_90px_-40px_rgba(124,92,255,0.6)]" role="group" aria-label="Interactive example: Omnexa sends a request to the right agent">
+      <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5 text-xs text-slate-400">
+        <span className="size-2 rounded-full bg-[#7c5cff]" aria-hidden="true" />
+        Omnexa on Auto. Pick a request below.
+      </div>
 
-        <div className="flex flex-col gap-5">
-          <h1 id="hero-title" className="font-display text-[2rem] leading-[1.12] font-semibold tracking-tight text-white sm:text-5xl">
-            One chat box. Every specialist you need.
-          </h1>
-          <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            Search the web, question your PDFs, write code, draw diagrams and build slide decks. Omnexa sends each request to the agent that does it best.
-          </p>
+      <div className="min-h-56 px-5 py-5 sm:px-6">
+        <p className="min-h-14 text-[15px] leading-relaxed text-slate-100 sm:text-base">
+          {still ? demo.prompt : demo.prompt.slice(0, typed)}
+          {!done && <span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 bg-violet-300" aria-hidden="true" />}
+        </p>
+        <div className={`mt-4 flex flex-col gap-3 transition-all duration-300 motion-reduce:transition-none ${done ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`} aria-live="polite">
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#7c5cff]/15 px-3 py-1 text-[13px] font-medium text-violet-200 ring-1 ring-[#7c5cff]/40">
+            <Icon size={14} aria-hidden="true" />
+            Sent to {agent.label}
+          </span>
+          <p className="max-w-md text-sm leading-relaxed text-slate-300">{demo.out}</p>
+          {demo.tags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {demo.tags.map((tag) => (
+                <span key={tag} className="rounded-md bg-white/6 px-2 py-1 text-xs text-slate-300 ring-1 ring-white/10">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
+      </div>
 
-        <RoutingDemo />
+      <div className="flex flex-wrap gap-1.5 border-t border-white/8 bg-white/2 p-3">
+        {DEMO_AGENTS.map((a, i) => {
+          const ChipIcon = a.icon;
+          const on = i === index;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => pick(i)}
+              aria-pressed={on}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${on ? "bg-[#7c5cff] text-white" : "text-slate-400 hover:bg-white/8 hover:text-white"}`}
+            >
+              <ChipIcon size={13} aria-hidden="true" />
+              {a.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-      </section>
+/* ------------------------------------------------------------------ */
+/* Promo video with chapters that jump to each part                    */
+/* ------------------------------------------------------------------ */
 
-      {/* Agents */}
-      <section className="flex flex-col gap-8" aria-labelledby="agents-title">
-        <div className="flex flex-col gap-3">
-          <h2 id="agents-title" className="font-display text-2xl font-semibold text-white sm:text-3xl">
-            Eight agents, one conversation
-          </h2>
-          <p className="max-w-xl text-slate-400">Leave it on Auto, or pick an agent when you already know what you want.</p>
+const CHAPTERS = [
+  ["Meet Omnexa", 0],
+  ["One box, the right agent", 6],
+  ["Eight agents", 16],
+  ["Chat with your PDFs", 24],
+  ["Diagrams", 32],
+  ["PDFs and decks", 42],
+  ["Images", 48],
+  ["Under the hood", 56],
+  ["Everything else", 64],
+];
+
+function Tour() {
+  const video = useRef(null);
+  const [time, setTime] = useState(0);
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+
+  const current = CHAPTERS.reduce((acc, [, t], i) => (time >= t ? i : acc), 0);
+  const jump = (t) => {
+    const v = video.current;
+    if (!v) return;
+    v.currentTime = t;
+    v.play().catch(() => {});
+  };
+
+  return (
+    <section id="tour" className="mx-auto w-full max-w-6xl px-6 py-20 sm:px-10 lg:py-28" aria-labelledby="tour-title">
+      <h2 id="tour-title" className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+        See it work in 75 seconds
+      </h2>
+      <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_17rem]">
+        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black">
+          <video
+            ref={video}
+            src={VIDEO_SRC}
+            poster={POSTER_SRC}
+            controls
+            playsInline
+            preload="none"
+            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            onError={() => setFailed(true)}
+            className="aspect-video w-full"
+          >
+            Your browser cannot play this video.
+          </video>
         </div>
-
-        <ul className="grid gap-x-10 sm:grid-cols-2">
-          {AGENTS.filter((agent) => agent.id !== "auto").map(({ id, label, icon: Icon, hint }) => (
-            <li key={id} className="flex items-start gap-4 border-t border-white/8 py-5">
-              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#7c5cff]/12 text-violet-300">
-                <Icon size={18} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="font-medium text-white">{label}</p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-400">{hint}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* PDF Q&A showcase: the one place that gets a richer visual */}
-      <section className="flex flex-col gap-8" aria-labelledby="pdf-title">
-        <div className="flex flex-col gap-3">
-          <h2 id="pdf-title" className="font-display text-2xl font-semibold text-white sm:text-3xl">
-            Ask your documents, get the page number
-          </h2>
-          <p className="max-w-xl text-slate-400">
-            Upload a PDF and ask anything. Answers come only from your files, and every one points back to the page it came from.
-          </p>
-        </div>
-
-        <figure className="rounded-2xl border border-white/10 bg-[#10121a] p-5 sm:p-6" aria-label="Example PDF question and answer">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <FileText size={14} className="text-violet-300" aria-hidden="true" />
-            annual-report.pdf
-          </div>
-          <p className="mt-4 ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-white/8 px-4 py-2.5 text-sm text-slate-100">
-            How did revenue change compared with last year?
-          </p>
-          <p className="mt-4 max-w-[92%] text-sm leading-relaxed text-slate-200">
-            Revenue grew in every region, with the largest increase in Asia-Pacific. The report attributes most of the growth to new enterprise contracts.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="rounded-md bg-[#7c5cff]/15 px-2 py-1 text-xs text-violet-200 ring-1 ring-[#7c5cff]/30">annual-report.pdf · p. 12</span>
-            <span className="rounded-md bg-[#7c5cff]/15 px-2 py-1 text-xs text-violet-200 ring-1 ring-[#7c5cff]/30">annual-report.pdf · p. 14</span>
-          </div>
-        </figure>
-      </section>
-
-      {/* How it works: a real sequence, so numbered */}
-      <section className="flex flex-col gap-8" aria-labelledby="how-title">
-        <h2 id="how-title" className="font-display text-2xl font-semibold text-white sm:text-3xl">
-          How it works
-        </h2>
-        <ol className="flex flex-col">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="grid grid-cols-[2.25rem_1fr] gap-4 border-t border-white/8 py-6">
-              <span className="flex size-9 items-center justify-center rounded-full bg-[#7c5cff]/15 text-sm font-semibold text-violet-200">{i + 1}</span>
-              <div>
-                <h3 className="font-medium text-white">{step.title}</h3>
-                <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-400">{step.body}</p>
-              </div>
+        <ol className="flex flex-row gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0" aria-label="Video chapters">
+          {CHAPTERS.map(([label, t], i) => (
+            <li key={label} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => jump(t)}
+                aria-current={i === current ? "true" : undefined}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${i === current ? "bg-[#7c5cff]/15 text-white" : "text-slate-400 hover:bg-white/6 hover:text-white"}`}
+              >
+                <Play size={12} className={i === current ? "text-violet-300" : "text-slate-600"} aria-hidden="true" />
+                <span className="whitespace-nowrap lg:whitespace-normal">{label}</span>
+              </button>
             </li>
           ))}
         </ol>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      {/* Details */}
-      <section className="flex flex-col gap-10" aria-labelledby="details-title">
-        <h2 id="details-title" className="font-display text-2xl font-semibold text-white sm:text-3xl">
-          Built to be checked
-        </h2>
-        <div className="flex flex-col gap-8">
-          {DETAILS.map((item) => (
-            <div key={item.title} className="max-w-xl border-l-2 border-[#7c5cff]/50 pl-5">
-              <h3 className="font-medium text-white">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">{item.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+/* ------------------------------------------------------------------ */
+/* Content sections                                                    */
+/* ------------------------------------------------------------------ */
 
-      {/* Privacy */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-[#10121a] p-6 sm:p-8" aria-labelledby="privacy-title">
-        <div className="flex items-center gap-3">
-          <ShieldCheck size={22} className="text-violet-300" aria-hidden="true" />
-          <h2 id="privacy-title" className="font-display text-xl font-semibold text-white">
-            Your files stay yours
-          </h2>
-        </div>
-        <p className="max-w-xl text-sm leading-relaxed text-slate-400">
-          Every read and delete on your documents is limited to your account and the conversation they belong to. Delete a conversation and its stored document data goes with it. Attached files are never sent to a search engine.
-        </p>
-      </section>
-    </div>
+const STEPS = [
+  { title: "Ask in plain language", body: "Type, dictate, drop in a PDF or attach a code file. There are no menus to learn." },
+  { title: "Omnexa picks the specialist", body: "Clear requests are routed by rules, unclear ones by a validated router. You can also choose the agent yourself." },
+  { title: "Keep what it makes", body: "Replies stream live. Stop or regenerate any time, then download files, copy code or export the chat." },
+];
+
+const CHECKS = [
+  { title: "Web answers cite their sources", body: "Every claim from the live web carries a numbered source you can open." },
+  { title: "Your PDFs answer with page numbers", body: "Answers come only from your documents, so you can verify each one on the page." },
+  { title: "Documents never invent data", body: "Charts in PDFs and decks use figures from your request, files or research. Nothing else." },
+  { title: "Research happens before writing", body: "Ask for a PDF about a person and Omnexa searches first, then lists its sources in the file." },
+];
+
+function Citations() {
+  return (
+    <figure className="rounded-2xl border border-white/10 bg-[#10121a] p-5 sm:p-6" aria-label="Example PDF question and answer">
+      <div className="flex items-center gap-2 text-xs text-slate-400">
+        <FileText size={14} className="text-violet-300" aria-hidden="true" />
+        annual-report.pdf
+      </div>
+      <p className="mt-4 ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-white/8 px-4 py-2.5 text-sm text-slate-100">How did revenue change compared with last year?</p>
+      <p className="mt-4 max-w-[92%] text-sm leading-relaxed text-slate-200">
+        Revenue grew in every region, with the largest increase in Asia-Pacific. The report attributes most of the growth to new enterprise contracts.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {["p. 12", "p. 14"].map((p) => (
+          <span key={p} className="rounded-md bg-[#7c5cff]/15 px-2 py-1 text-xs text-violet-200 ring-1 ring-[#7c5cff]/30">
+            annual-report.pdf · {p}
+          </span>
+        ))}
+      </div>
+    </figure>
   );
 }
 
@@ -246,58 +249,113 @@ function LandingContent() {
 /* ------------------------------------------------------------------ */
 
 function LoginPage({ onSignIn, isSigningIn }) {
+  const signIn = { onSignIn, isSigningIn };
   return (
-    <div className="relative h-dvh w-full overflow-y-auto bg-[#0d0f14] text-white lg:flex lg:overflow-hidden">
-      {/* Left: scrollable landing content */}
-      <main
-        id="landing"
-        tabIndex={-1}
-        className="relative lg:h-full lg:w-[58%] lg:overflow-y-auto lg:overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-130 bg-[radial-gradient(60%_60%_at_30%_0%,rgba(124,92,255,0.22),transparent_70%)]"
-        />
-        <div className="relative">
-          <LandingContent />
-        </div>
-      </main>
-
-      {/* Right: fixed sign-in panel (desktop) */}
-      <aside
-        aria-label="Sign in"
-        className="relative hidden items-center justify-center overflow-hidden border-l border-white/8 bg-[#0a0b10] px-10 lg:flex lg:h-full lg:w-[42%]"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 size-130 -translate-x-1/2 rounded-full bg-[#7c5cff]/20 blur-3xl"
-        />
-        <div className="relative flex w-full max-w-sm flex-col gap-8">
-          <div className="flex flex-col items-center gap-5 text-center">
-            <img src="/Logo.png" alt="" className="h-24 w-auto drop-shadow-[0_0_30px_rgba(124,92,255,0.55)]" />
-            <div className="flex flex-col gap-2">
-              <h2 className="font-display text-2xl font-semibold text-white">Welcome to Omnexa</h2>
-              <p className="text-sm text-slate-400">Sign in to pick up your conversations, or start a new one.</p>
-            </div>
+    <div className="relative h-dvh w-full scroll-smooth overflow-y-auto bg-[#0d0f14] text-white motion-reduce:scroll-auto">
+      <header className="sticky top-0 z-20 border-b border-white/8 bg-[#0d0f14]/85 backdrop-blur">
+        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3 sm:px-10" aria-label="Main">
+          <div className="flex gap-2">
+            <img src="/Logo.png" alt="Omnexa AI" className="h-8 w-auto" />
+            <img src="/Name.png" alt="Omnexa AI" className="h-8 w-auto" />
           </div>
+          <div className="flex items-center gap-1 text-sm text-slate-300 sm:gap-3">
+            <a href="#tour" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">Video tour</a>
+            <a href="#checks" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">Sources</a>
+            <a href="#how" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">How it works</a>
+            <button type="button" onClick={onSignIn} disabled={isSigningIn} className="cursor-pointer rounded-lg bg-white/10 px-4 py-2 font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-white/16 disabled:cursor-wait disabled:opacity-60">
+              Sign in
+            </button>
+          </div>
+        </nav>
+      </header>
 
-          <div className="flex flex-col gap-4">
-            <GoogleButton onSignIn={onSignIn} isSigningIn={isSigningIn} />
-            <p className="flex items-center justify-center gap-2 text-xs text-slate-500">
+      <main id="landing" tabIndex={-1} className="relative">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(55%_70%_at_20%_0%,rgba(124,92,255,0.22),transparent_70%)]" />
+
+        {/* Hero */}
+        <section className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-6 pt-14 pb-20 sm:px-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-24 lg:pb-28" aria-labelledby="hero-title">
+          <div className="flex flex-col gap-6">
+            <h1 id="hero-title" className="font-display text-[2.4rem] leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl lg:text-[3.4rem]">
+              One chat box. Every specialist you need.
+            </h1>
+            <p className="max-w-md text-base leading-relaxed text-slate-300 sm:text-lg">
+              Search the web, question your PDFs, write code, draw diagrams and build slide decks. Omnexa sends each request to the agent that does it best.
+            </p>
+            <div className="mt-2 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+              <GoogleButton {...signIn} className="w-full sm:w-auto" />
+              <a href="#tour" className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-medium text-slate-200 ring-1 ring-white/15 transition-colors hover:bg-white/8">
+                <Play size={14} aria-hidden="true" />
+                Watch the video
+              </a>
+            </div>
+            <p className="flex items-center gap-2 text-xs text-slate-500">
               <Lock size={12} aria-hidden="true" />
               We only use your Google account to sign you in.
             </p>
           </div>
+          <RoutingDemo />
+        </section>
 
-          <p className="text-center text-xs text-slate-500">One platform. Infinite intelligence.</p>
-        </div>
-      </aside>
+        <Tour />
+
+        {/* Sources and checks */}
+        <section id="checks" className="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 sm:px-10 lg:grid-cols-2 lg:py-28" aria-labelledby="checks-title">
+          <div className="flex flex-col gap-8">
+            <h2 id="checks-title" className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Built so you can check the answer
+            </h2>
+            <dl className="flex flex-col gap-6">
+              {CHECKS.map((c) => (
+                <div key={c.title} className="border-l-2 border-[#7c5cff]/50 pl-5">
+                  <dt className="font-medium text-white">{c.title}</dt>
+                  <dd className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{c.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="lg:pt-16">
+            <Citations />
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how" className="mx-auto w-full max-w-6xl px-6 py-20 sm:px-10 lg:py-28" aria-labelledby="how-title">
+          <h2 id="how-title" className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            How it works
+          </h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="border-t border-white/12 pt-5">
+                <span className="flex size-8 items-center justify-center rounded-full bg-[#7c5cff]/15 text-sm font-semibold text-violet-200">{i + 1}</span>
+                <h3 className="mt-4 font-medium text-white">{s.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Closing */}
+        <section className="mx-auto w-full max-w-6xl px-6 pb-32 sm:px-10 lg:pb-24" aria-labelledby="cta-title">
+          <div className="flex flex-col items-start justify-between gap-8 rounded-2xl border border-white/10 bg-[#10121a] p-8 sm:p-10 lg:flex-row lg:items-center">
+            <div className="flex max-w-lg flex-col gap-3">
+              <h2 id="cta-title" className="font-display text-2xl font-semibold text-white sm:text-3xl">
+                Start your first conversation
+              </h2>
+              <p className="flex items-start gap-2 text-sm leading-relaxed text-slate-400">
+                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-violet-300" aria-hidden="true" />
+                Your documents are only readable from your account. Delete a conversation and its stored document data goes with it.
+              </p>
+            </div>
+            <GoogleButton {...signIn} className="w-full lg:w-auto" />
+          </div>
+          <p className="mt-10 text-center text-xs text-slate-500">Omnexa AI. One platform. Infinite intelligence.</p>
+        </section>
+      </main>
 
       {/* Mobile and tablet: sticky sign-in bar */}
       <div className="sticky bottom-0 z-10 border-t border-white/10 bg-[#0a0b10]/92 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-md flex-col gap-2">
-          <GoogleButton onSignIn={onSignIn} isSigningIn={isSigningIn} />
-          <p className="text-center text-xs text-slate-500">We only use your Google account to sign you in.</p>
+        <div className="mx-auto max-w-md">
+          <GoogleButton {...signIn} className="w-full" />
         </div>
       </div>
     </div>
