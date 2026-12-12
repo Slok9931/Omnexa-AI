@@ -270,7 +270,7 @@ function LoginPage({ onSignIn, isSigningIn }) {
       </header>
 
       <main id="landing" tabIndex={-1} className="relative">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(55%_70%_at_20%_0%,rgba(124,92,255,0.22),transparent_70%)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-136 bg-[radial-gradient(55%_70%_at_20%_0%,rgba(124,92,255,0.22),transparent_70%)]" />
 
         {/* Hero */}
         <section className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-6 pt-14 pb-20 sm:px-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-24 lg:pb-28" aria-labelledby="hero-title">
