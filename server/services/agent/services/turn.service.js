@@ -1,8 +1,9 @@
-import { badRequest } from '../../../shared/errors.js';
+import { badRequest, tooManyRequests } from '../../../shared/errors.js';
 import { getModel } from '../config/llmModels.js';
 import { FAILURE_REPLY } from '../utils/failure.js';
 import { composePrompt } from '../utils/prompt.js';
 import { contentToText, truncate } from '../utils/text.js';
+import { createCollector, runWithUsage } from '../utils/usage.js';
 
 // Enough that the memory step can fold older turns into a summary instead of losing them.
 const HISTORY_FETCH_LIMIT = 80;
@@ -15,8 +16,16 @@ const FALLBACK_TITLE_CHARS = 40;
  *   prepare()  - ownership check, load history, persist the user message
  *   execute()  - run the agent graph, persist the assistant message
  */
-export const createTurnService = ({ graph, chatClient, authClient, documents, logger }) => {
+export const createTurnService = ({ graph, chatClient, authClient, documents, usage, logger }) => {
   const prepare = async ({ userId, body }) => {
+    // Cost control: refuse before anything is saved, so a blocked message leaves no trace.
+    const allowance = usage ? await usage.check(userId) : { limited: false };
+    if (allowance.limited) {
+      throw tooManyRequests(
+        `You have used today's allowance of ${allowance.budget.toLocaleString('en-US')} tokens. It resets at midnight UTC.`,
+        { code: 'DAILY_BUDGET_REACHED', details: allowance },
+      );
+    }
     const { conversationId, regenerate, agent, attachments = [] } = body;
 
     // Fetching first doubles as the ownership check (404 for foreign ids).
@@ -76,29 +85,35 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
 
   const execute = async (turn, { emit = () => {}, signal } = {}) => {
     let result;
+    const collector = createCollector();
     try {
-      result = await graph.invoke(
-        {
-          rawPrompt: turn.prompt,
-          prompt: composePrompt(turn.prompt, turn.attachments),
-          attachments: turn.attachments,
-          messages: turn.history,
-          conversationId: turn.conversationId,
-          userId: turn.userId,
-          hasDocuments: turn.hasDocuments,
-          instructions: turn.instructions,
-          webContext: turn.webContext,
-          agent: turn.agent,
-        },
-        // The signal is passed via `configurable` only. Handing it to LangGraph
-        // itself would abort the whole run and discard the partial answer;
-        // nodes observe it and return what they have so far instead.
-        { configurable: { emit, signal, documents, logger }, recursionLimit: 60 },
+      result = await runWithUsage(collector, () =>
+        graph.invoke(
+          {
+            rawPrompt: turn.prompt,
+            prompt: composePrompt(turn.prompt, turn.attachments),
+            attachments: turn.attachments,
+            messages: turn.history,
+            conversationId: turn.conversationId,
+            userId: turn.userId,
+            hasDocuments: turn.hasDocuments,
+            instructions: turn.instructions,
+            webContext: turn.webContext,
+            agent: turn.agent,
+          },
+          // The signal is passed via `configurable` only. Handing it to LangGraph
+          // itself would abort the whole run and discard the partial answer;
+          // nodes observe it and return what they have so far instead.
+          { configurable: { emit, signal, documents, logger }, recursionLimit: 60 },
+        ),
       );
     } catch (error) {
+      // A stopped or failed turn still spent tokens.
+      await usage?.record(turn.userId, { agent: turn.agent, ...collector });
       if (signal?.aborted) return { aborted: true };
       throw error;
     }
+    await usage?.record(turn.userId, { agent: result?.agent, ...collector, turn: true });
 
     const answer = result?.aiResponse ?? '';
     if (signal?.aborted && !answer.trim()) return { aborted: true };
@@ -127,11 +142,15 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, lo
     let title = truncate(prompt.replace(/\s+/g, ' ').trim(), FALLBACK_TITLE_CHARS);
     try {
       const llm = await getModel('title');
-      const response = await llm.invoke(
-        `Write a title of at most 5 words for a conversation that starts with the message below. ` +
-          `Reply with the title only: no quotes, no trailing punctuation, same language as the message.\n\n` +
-          `Message: ${truncate(prompt, 600)}`,
+      const collector = createCollector();
+      const response = await runWithUsage(collector, () =>
+        llm.invoke(
+          `Write a title of at most 5 words for a conversation that starts with the message below. ` +
+            `Reply with the title only: no quotes, no trailing punctuation, same language as the message.\n\n` +
+            `Message: ${truncate(prompt, 600)}`,
+        ),
       );
+      await usage?.record(userId, { agent: 'chat', ...collector });
       const generated = contentToText(response.content)
         .split('\n')[0]
         .replace(/^["'“”\s]+|["'“”.\s]+$/g, '');

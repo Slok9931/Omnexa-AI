@@ -58,6 +58,8 @@ export const createApp = ({ config, redis, logger }) => {
   });
   app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences'));
   app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL));
+  // The usage page is read-only and polled by the UI, so it skips the chat request limiter.
+  app.use('/agent/usage', protect, proxyTo(config.AGENT_SERVICE_URL, '/usage'));
   app.use(
     '/agent',
     protect,

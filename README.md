@@ -2,6 +2,17 @@
 
 An AI workspace where one chat box routes your request to the right specialist agent: conversation, live web search with citations, **chat with your own PDFs**, coding, diagrams, PDFs and PowerPoint decks with charts, and images.
 
+<p align="center">
+  <a href="docs/omnexa-promo.mp4"><img src="docs/omnexa-promo-poster.jpg" alt="Watch the 75-second Omnexa AI tour" width="720"></a>
+</p>
+
+<p align="center">
+  <a href="https://omnexa-ai-iota.vercel.app/"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="docs/omnexa-promo.mp4">75-second video tour</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">How Omnexa picks an agent</a>
+</p>
+<!-- Replace https://your-app.vercel.app with your deployed Vercel URL. -->
+
 ![stack](https://img.shields.io/badge/React-19-61dafb) ![stack](https://img.shields.io/badge/Node-22-339933) ![stack](https://img.shields.io/badge/LangGraph-agents-7c3aed) [![ci](https://github.com/Slok9931/Omnexa-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Slok9931/Omnexa-AI/actions/workflows/ci.yml)
 
 ## Features
@@ -46,6 +57,14 @@ An AI workspace where one chat box routes your request to the right specialist a
 - Voice dictation (Web Speech API), 👍/👎 feedback, copy, export a conversation to Markdown
 - **Custom instructions**, injected server-side into every agent's prompt, and a **default agent** the composer preselects (picking an agent by hand always wins)
 - LLM-generated conversation titles
+
+**Usage and cost controls**
+
+- A **Usage** page (sidebar button or `Ctrl/Cmd+K`) shows tokens used today, a 30-day chart and a per-agent breakdown
+- Every model call is metered through a LangChain callback, using the provider's reported token counts or an estimate when it reports none
+- A **daily token allowance** per user (`DAILY_TOKEN_BUDGET`, default 200,000; `0` turns it off). When it is spent, new messages are refused before anything is saved, and the allowance resets at midnight UTC
+- Identical web searches are served from a Redis cache (`SEARCH_CACHE_TTL_SECONDS`, default 1 hour), so repeated questions cost no search credits
+- Optional per-reply ceiling with `MAIN_MAX_TOKENS`
 
 **Workspace**
 
@@ -144,6 +163,9 @@ Each service validates its environment at boot and exits with a readable list of
 | `AGENT_SERVICE_URL`                                                  | chat           | Optional; lets a conversation delete also remove its PDF data                                                                                                                                                                                                                                                                         |
 | `CLOUDINARY_*`                                                       | agent          | Hosts generated files and images                                                                                                                                                                                                                                                                                                      |
 | `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent          | Swap models without code changes                                                                                                                                                                                                                                                                                                      |
+| `DAILY_TOKEN_BUDGET`                                                 | agent          | Tokens each user may use per UTC day (default 200000; `0` = unlimited). Checked before a message is saved, so one turn can run past it |
+| `SEARCH_CACHE_TTL_SECONDS`                                           | agent          | How long an identical web search is reused (default 3600; `0` = off). Uses `REDIS_URL` |
+| `MAIN_MAX_TOKENS`                                                    | agent          | Optional cap on one reply from the main model. Unset by default; a low value can cut off long PDF and deck output |
 | `AGENT_RATE_LIMIT_MAX` / `_WINDOW_SECONDS`                           | gateway        | Default 40 requests per 10 minutes per user                                                                                                                                                                                                                                                                                           |
 | `VITE_SERVER_URL`, `VITE_FIREBASE_API_KEY`                           | client         | Build-time                                                                                                                                                                                                                                                                                                                            |
 
@@ -171,7 +193,7 @@ Free-tier notes:
 
 ## API
 
-See [docs/API.md](docs/API.md) for every route and the SSE event protocol.
+See [docs/API.md](docs/API.md) for every route and the SSE event protocol. For the design behind routing, memory and multi-agent plans, read [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
@@ -180,7 +202,7 @@ cd server && npm test && npm run lint && npm run format:check
 cd client && npm test && npm run lint && npm run build
 ```
 
-- **Server (173 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts). Tests of generated files read the real PDF text and PPTX chart XML back. Document-store contracts cover the in-memory store and MongoDB adapter; live Atlas integration requires a configured Vector Search index.
+- **Server (186 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts, token metering and the daily budget). Tests of generated files read the real PDF text and PPTX chart XML back. Document-store contracts cover the in-memory store and MongoDB adapter; live Atlas integration requires a configured Vector Search index.
 - **Client (27 tests, Vitest)**: SSE parser, API errors, grouping, attachment and PDF rules, Redux slices.
 - CI runs both on every push (`.github/workflows/ci.yml`).
 

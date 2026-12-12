@@ -1,5 +1,6 @@
 import { ChatGroq } from '@langchain/groq';
 import { ChatOpenRouter } from '@langchain/openrouter';
+import { usageCallback } from '../utils/usage.js';
 
 /**
  * Model registry. Clients are built on first use (so the service boots, and
@@ -13,18 +14,30 @@ import { ChatOpenRouter } from '@langchain/openrouter';
 const cache = new Map();
 const overrides = new Map();
 
+/** Optional ceiling on one reply, in tokens. Unset means the provider's own limit. */
+const replyCap = () => Number(process.env.MAIN_MAX_TOKENS) || undefined;
+/** Every model reports its token use to the turn that is running (see utils/usage.js). */
+const callbacks = [usageCallback];
+
 const builders = {
-  main: () => new ChatGroq({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b' }),
+  main: () =>
+    new ChatGroq({
+      model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+      maxTokens: replyCap(),
+      callbacks,
+    }),
   fast: () =>
     new ChatGroq({
       model: process.env.GROQ_FAST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
       temperature: 0,
+      callbacks,
     }),
   coding: () =>
     new ChatOpenRouter({
       model: process.env.CODING_MODEL || 'deepseek/deepseek-chat',
       temperature: 0,
       maxTokens: Number(process.env.CODING_MAX_TOKENS) || 6000,
+      callbacks,
     }),
 };
 

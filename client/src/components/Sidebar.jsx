@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { LogOut, PenSquare, Search, Settings, User, X } from "lucide-react";
+import { BarChart3, LogOut, PenSquare, Search, Settings, User, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import ConversationItem from "./ConversationItem";
 import ConfirmDialog from "./ConfirmDialog";
@@ -12,7 +12,7 @@ import {
   setSelectedConversation,
 } from "../redux/conversationSlice";
 import { setMessages } from "../redux/messageSlice";
-import { pushToast, setSettingsOpen, setSidebarOpen } from "../redux/uiSlice";
+import { pushToast, setSettingsOpen, setSidebarOpen, setUsageOpen } from "../redux/uiSlice";
 import { clearUser } from "../redux/userSlice";
 import { toApiError } from "../utils/apiError";
 import { groupConversations } from "../utils/groupConversations";
@@ -234,6 +234,16 @@ function Sidebar() {
               </button>
             )}
           </div>
+          <button
+            type="button"
+            aria-label="Usage"
+            title="Usage"
+            onClick={() => dispatch(setUsageOpen(true))}
+            className={`${collapsed ? "mx-2" : "mx-4"} mb-2 flex cursor-pointer items-center justify-center ${collapsed ? "" : "gap-2"} rounded-xl border border-white/8 bg-transparent py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+          >
+            <BarChart3 size={20} />
+            {!collapsed && "Usage"}
+          </button>
           <button
             type="button"
             aria-label="Logout"

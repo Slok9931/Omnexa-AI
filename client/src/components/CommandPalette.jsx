@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, MessageSquare, PenSquare, Search, Settings } from "lucide-react";
+import { BarChart3, Download, MessageSquare, PenSquare, Search, Settings } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useExportConversation } from "../hooks/useExportConversation";
 import { setSelectedConversation } from "../redux/conversationSlice";
-import { setPaletteOpen, setSettingsOpen } from "../redux/uiSlice";
+import { setPaletteOpen, setSettingsOpen, setUsageOpen } from "../redux/uiSlice";
 
 const MAX_CONVERSATIONS = 8;
 
@@ -23,6 +23,7 @@ function CommandPalette() {
     const actions = [
       { id: "new", label: "New chat", icon: PenSquare, run: () => dispatch(setSelectedConversation(null)) },
       { id: "settings", label: "Open settings", icon: Settings, run: () => dispatch(setSettingsOpen(true)) },
+      { id: "usage", label: "View usage", icon: BarChart3, run: () => dispatch(setUsageOpen(true)) },
       ...(selectedConversation && messageCount > 0
         ? [{ id: "export", label: "Export this conversation as Markdown", icon: Download, run: () => exportConversation(selectedConversation._id) }]
         : []),
@@ -66,7 +67,7 @@ function CommandPalette() {
   };
 
   return (
-    <div role="presentation" onClick={close} className="fixed inset-0 z-[85] flex items-start justify-center bg-black/60 p-4 pt-[15vh] backdrop-blur-sm">
+    <div role="presentation" onClick={close} className="fixed inset-0 z-85 flex items-start justify-center bg-black/60 p-4 pt-[15vh] backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"

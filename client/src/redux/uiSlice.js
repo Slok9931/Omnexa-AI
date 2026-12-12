@@ -7,6 +7,7 @@ const uiSlice = createSlice({
   initialState: {
     toasts: [],
     settingsOpen: false,
+    usageOpen: false,
     paletteOpen: false,
     /** Mobile sidebar drawer; desktop collapse state is local to the Sidebar. */
     sidebarOpen: false,
@@ -27,6 +28,9 @@ const uiSlice = createSlice({
     setSettingsOpen: (state, action) => {
       state.settingsOpen = action.payload;
     },
+    setUsageOpen: (state, action) => {
+      state.usageOpen = action.payload;
+    },
     setPaletteOpen: (state, action) => {
       state.paletteOpen = action.payload;
     },
@@ -36,5 +40,5 @@ const uiSlice = createSlice({
   },
 });
 
-export const { pushToast, dismissToast, setSettingsOpen, setPaletteOpen, setSidebarOpen } = uiSlice.actions;
+export const { pushToast, dismissToast, setSettingsOpen, setUsageOpen, setPaletteOpen, setSidebarOpen } = uiSlice.actions;
 export default uiSlice.reducer;

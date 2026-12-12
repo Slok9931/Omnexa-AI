@@ -7,11 +7,22 @@ import { createTurnService } from './services/turn.service.js';
 import { createDocumentService } from './services/document.service.js';
 import { createDocumentStore } from './rag/documentStore.js';
 import { createGeminiEmbeddings } from './rag/embeddings.js';
+import { createUsageStore } from './utils/usage.js';
+import { createJsonCache } from './utils/cache.js';
+import { setSearchCache } from './config/tavily.js';
+import { createRedis } from '../../shared/redis/redis.js';
 import { createLogger } from '../../shared/logger.js';
 import { registerGracefulShutdown } from '../../shared/http/gracefulShutdown.js';
 
 const config = loadConfig();
 const logger = createLogger('agent', { level: config.LOG_LEVEL });
+
+// Redis backs the cost controls: per-user token counters and the web-search cache.
+const redis = createRedis(config.REDIS_URL, logger);
+const usage = createUsageStore({ redis, dailyBudget: config.DAILY_TOKEN_BUDGET, logger });
+if (config.SEARCH_CACHE_TTL_SECONDS > 0) {
+  setSearchCache(createJsonCache({ redis, ttlSeconds: config.SEARCH_CACHE_TTL_SECONDS, logger }));
+}
 
 const chatClient = createChatClient({
   baseURL: config.CHAT_SERVICE_URL,
@@ -59,6 +70,7 @@ const turns = createTurnService({
   graph,
   logger,
   documents,
+  usage,
   chatClient,
   authClient: createAuthClient({
     baseURL: config.AUTH_SERVICE_URL,
@@ -66,9 +78,9 @@ const turns = createTurnService({
   }),
 });
 
-const app = createApp({ config, logger, turns, documents });
+const app = createApp({ config, logger, turns, documents, usage });
 const server = app.listen(config.PORT, () =>
   logger.info(`Agent service is running on port ${config.PORT}`),
 );
 
-registerGracefulShutdown(server, logger, [() => mongoConnection?.close()]);
+registerGracefulShutdown(server, logger, [() => mongoConnection?.close(), () => redis.quit()]);

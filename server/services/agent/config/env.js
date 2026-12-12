@@ -25,6 +25,10 @@ export const loadConfig = (source = process.env) =>
       MAX_PDF_MB: positiveInt(15),
       MAX_PDF_PAGES: positiveInt(300),
       MAX_DOCUMENTS_PER_CONVERSATION: positiveInt(5),
+      // Cost controls. A daily token allowance per user (UTC day); 0 turns the limit off.
+      DAILY_TOKEN_BUDGET: z.coerce.number().int().nonnegative().default(500000),
+      // How long an identical web search is reused; 0 turns the cache off.
+      SEARCH_CACHE_TTL_SECONDS: z.coerce.number().int().nonnegative().default(3600),
     },
     { service: 'agent', source },
   );

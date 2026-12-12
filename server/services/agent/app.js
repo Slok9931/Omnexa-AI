@@ -4,6 +4,7 @@ import { createAgentRouter } from './routes/agent.route.js';
 import { createDocumentsController } from './controllers/documents.controller.js';
 import { createDocumentsRouter } from './routes/documents.route.js';
 import { createDocumentService } from './services/document.service.js';
+import { createUsageRouter } from './routes/usage.route.js';
 
 const DISABLED_DOCUMENTS = createDocumentService({
   store: null,
@@ -20,6 +21,7 @@ export const createApp = ({
   logger,
   turns,
   documents = DISABLED_DOCUMENTS,
+  usage = null,
   ready = {},
 }) => {
   const app = express();
@@ -34,6 +36,7 @@ export const createApp = ({
     requireInternalKey(config.INTERNAL_API_KEY),
     identifyUser,
     createAgentRouter(controller),
+    ...(usage ? [createUsageRouter(usage)] : []),
     createDocumentsRouter(documentsController, { maxMb: documents.limits.maxMb }),
   );
 

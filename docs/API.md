@@ -66,6 +66,22 @@ Failures before streaming starts (unknown conversation, validation, rate limit) 
 
 Closing the connection aborts generation; the partial answer is saved.
 
+### `GET /agent/usage`
+
+Token use for the signed-in user. Not counted against the chat rate limit.
+
+```json
+{
+  "budget": 200000,
+  "resetsAt": "2026-12-13T00:00:00.000Z",
+  "today": { "tokens": 12430, "input": 9800, "output": 2630, "turns": 7 },
+  "days": [{ "date": "2026-12-12", "tokens": 12430, "turns": 7 }],
+  "byAgent": [{ "agent": "search", "tokens": 8100, "turns": 4 }]
+}
+```
+
+`budget` is `null` when no daily limit is set. `days` holds the last 30 UTC days, oldest first. When the allowance is spent, `POST /agent/chat` and `/agent/chat/stream` answer `429` with code `DAILY_BUDGET_REACHED` and the budget, usage and reset time in `details`.
+
 ## Documents (PDF Q&A)
 
 PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY`, `MONGODB_URI`, and the MongoDB Atlas Vector Search index configured in `server/services/agent/rag/atlas-vector-index.json`; otherwise uploads answer `503 RAG_NOT_CONFIGURED` and listing returns `enabled: false`.

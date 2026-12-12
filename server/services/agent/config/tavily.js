@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { TavilySearch } from '@langchain/tavily';
 
 let tool;
@@ -5,6 +6,36 @@ let recentTool;
 /** Test seam: when set, every search below uses this instead of a real tool. */
 let injected = null;
 const vendorTools = new Map();
+/** Optional result cache (see utils/cache.js). Repeated questions then cost no search credits. */
+let searchCache = null;
+
+export const setSearchCache = (cache) => {
+  searchCache = cache ?? null;
+};
+
+/**
+ * Wraps a search tool so identical queries inside the cache window reuse the
+ * earlier answer. Only non-empty results are stored, so a failed or empty search
+ * is retried next time instead of being remembered.
+ */
+export const withSearchCache = (kind, tool, cache = searchCache) => {
+  if (!cache) return tool;
+  return {
+    invoke: async (input, ...rest) => {
+      const query = String(input?.query ?? '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!query) return tool.invoke(input, ...rest);
+      const key = `searchcache:${kind}:${createHash('sha1').update(query).digest('hex')}`;
+      const hit = await cache.get(key);
+      if (hit) return hit;
+      const fresh = await tool.invoke(input, ...rest);
+      if (Array.isArray(fresh?.results) && fresh.results.length > 0) await cache.set(key, fresh);
+      return fresh;
+    },
+  };
+};
 
 /**
  * Products whose current version is only written down on the vendor's own site.
@@ -98,7 +129,10 @@ export const vendorFor = (text = '') =>
 /** Built lazily: the constructor throws when TAVILY_API_KEY is missing. */
 export const getSearchTool = () => {
   if (injected) return injected;
-  tool ??= new TavilySearch({ maxResults: 5, topic: 'general', includeImages: true });
+  tool ??= withSearchCache(
+    'general',
+    new TavilySearch({ maxResults: 5, topic: 'general', includeImages: true }),
+  );
   return tool;
 };
 
@@ -110,12 +144,15 @@ export const getSearchTool = () => {
  */
 export const getRecentSearchTool = () => {
   if (injected) return injected;
-  recentTool ??= new TavilySearch({
-    maxResults: 5,
-    topic: 'general',
-    days: 90,
-    includeImages: false,
-  });
+  recentTool ??= withSearchCache(
+    'recent',
+    new TavilySearch({
+      maxResults: 5,
+      topic: 'general',
+      days: 90,
+      includeImages: false,
+    }),
+  );
   return recentTool;
 };
 
@@ -129,12 +166,15 @@ export const getVendorSearchTool = (domain) => {
   if (!vendorTools.has(domain)) {
     vendorTools.set(
       domain,
-      new TavilySearch({
-        maxResults: 4,
-        topic: 'general',
-        includeDomains: [domain],
-        includeImages: false,
-      }),
+      withSearchCache(
+        `vendor:${domain}`,
+        new TavilySearch({
+          maxResults: 4,
+          topic: 'general',
+          includeDomains: [domain],
+          includeImages: false,
+        }),
+      ),
     );
   }
   return vendorTools.get(domain);
