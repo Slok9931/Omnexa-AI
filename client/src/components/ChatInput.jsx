@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Mic, MicOff, Paperclip, Plus, Send, Square, X } from "lucide-react";
+import { Mic, MicOff, Paperclip, Plus, Send, Square, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import DocumentChips from "./DocumentChips";
+import InfinityLoader from "./InfinityLoader";
 import { useChatStream } from "../hooks/useChatStream";
 import { useDocuments } from "../hooks/useDocuments";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
@@ -220,18 +221,14 @@ function ChatInput() {
           </div>
 
           <div className="flex items-center gap-1">
-            {(listening || transcribing) && (
+            {(listening || transcribing) && (listening ? (
               <span role="status" className="mr-1 inline-flex items-center gap-2 rounded-full border border-red-400/15 bg-red-400/5 px-2.5 py-1 text-[11px] font-medium text-red-200/90">
-                {listening ? (
                   <span aria-hidden="true" className="voice-wave flex h-3 items-center gap-0.5">
                     {[0, 1, 2, 3, 4].map((bar) => <span key={bar} className="voice-wave-bar" style={{ animationDelay: `${bar * 90}ms` }} />)}
                   </span>
-                ) : (
-                  <LoaderCircle size={12} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                )}
-                {listening ? "Listening…" : "Transcribing…"}
+                Listening…
               </span>
-            )}
+            ) : <InfinityLoader label="Transcribing…" size="xs" className="mr-1 rounded-full border border-red-400/15 bg-red-400/5 px-2.5 py-1 !gap-2 !text-[11px] !font-medium !text-red-200/90 [&_svg]:!text-red-200/90" />)}
             {voiceSupported && (
               <button
                 type="button"

@@ -1,5 +1,5 @@
 function InfinityLoader({ label = "Loading…", size = "md", centered = false, className = "" }) {
-  const dimensions = size === "sm" ? "h-6 w-6" : "h-12 w-12";
+  const dimensions = size === "xs" ? "h-4 w-4" : size === "sm" ? "h-6 w-6" : "h-12 w-12";
 
   return (
     <div
