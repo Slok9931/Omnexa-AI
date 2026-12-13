@@ -52,7 +52,7 @@ function ChatInput() {
     element.style.height = `${Math.min(element.scrollHeight, MAX_TEXTAREA_PX)}px`;
   }, [value]);
 
-  const { supported: voiceSupported, listening, toggle: toggleVoice, stop: stopVoice } = useSpeechRecognition({
+  const { supported: voiceSupported, listening, toggle: toggleVoice, cancel: cancelVoice } = useSpeechRecognition({
     onTranscript: (text) => setValue((current) => (current ? `${current} ${text}` : text)),
     onError: (message) => dispatch(pushToast({ type: "error", message })),
   });
@@ -82,7 +82,9 @@ function ChatInput() {
   const submit = async () => {
     const prompt = value.trim();
     if (!prompt || isStreaming || contextLocked) return;
-    stopVoice();
+    // A recording in progress belongs to the draft being sent, so drop it rather
+    // than transcribing it into a composer that has just been cleared.
+    cancelVoice();
 
     const attachments = files;
     setValue("");
