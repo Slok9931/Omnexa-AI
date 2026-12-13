@@ -262,6 +262,7 @@ function LoginPage({ onSignIn, isSigningIn }) {
             <a href="#tour" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">Video tour</a>
             <a href="#checks" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">Sources</a>
             <a href="#how" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">How it works</a>
+            <a href="/docs" className="hidden rounded-lg px-3 py-2 hover:text-white sm:block">System docs</a>
             <button type="button" onClick={onSignIn} disabled={isSigningIn} className="cursor-pointer rounded-lg bg-white/10 px-4 py-2 font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-white/16 disabled:cursor-wait disabled:opacity-60">
               Sign in
             </button>

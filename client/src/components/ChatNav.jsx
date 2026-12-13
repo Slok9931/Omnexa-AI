@@ -1,4 +1,4 @@
-import { Download, Menu, MessageSquare, Search } from "lucide-react";
+import { BookOpen, Download, Menu, MessageSquare, Search } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useExportConversation } from "../hooks/useExportConversation";
 import { setPaletteOpen, setSidebarOpen } from "../redux/uiSlice";
@@ -39,6 +39,9 @@ function ChatNav() {
       )}
 
       <div className="ml-auto flex items-center gap-1">
+        <a href="/docs" aria-label="System design documentation" title="System design documentation" className={navButton}>
+          <BookOpen size={17} />
+        </a>
         <button
           type="button"
           aria-label="Search and commands"
