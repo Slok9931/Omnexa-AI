@@ -53,7 +53,8 @@ export const createAgentController = ({ turns, logger }) => ({
   /**
    * POST /chat/stream: Server-Sent Events.
    *   meta {agent} -> status {message}* -> sources {sources}? -> token {text}*
-   *   -> done {message} -> title {title}?      (or `error {message, code}`)
+   *   -> title {title}? -> done {message}      (title may arrive at any point)
+   *   (or `error {message, code}`)
    */
   stream: async (req, res) => {
     // Errors here (not found, bad request) are still plain JSON responses.
@@ -66,10 +67,18 @@ export const createAgentController = ({ turns, logger }) => ({
     });
     sse.start();
     const titlePromise = turn.isFirstTurn
-      ? turns.generateTitle(turn).catch((error) => {
-          logger.warn({ err: error, requestId: req.id }, 'title generation failed');
-          return null;
-        })
+      ? turns
+          .generateTitle(turn)
+          .then((title) => {
+            // Title generation runs alongside the answer. Publish it as soon
+            // as it is ready instead of holding it until the answer finishes.
+            if (title && !abort.signal.aborted) sse.send('title', { title });
+            return title;
+          })
+          .catch((error) => {
+            logger.warn({ err: error, requestId: req.id }, 'title generation failed');
+            return null;
+          })
       : null;
 
     try {
@@ -93,8 +102,7 @@ export const createAgentController = ({ turns, logger }) => ({
       }
     } finally {
       if (titlePromise) {
-        const title = await titlePromise;
-        if (title && !abort.signal.aborted) sse.send('title', { title });
+        await titlePromise;
       }
       sse.close();
     }
