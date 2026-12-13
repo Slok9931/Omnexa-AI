@@ -33,7 +33,7 @@ Gateway :8000            cookie -> Redis session, per-user rate limits,
 
 **Retrieval.** PDFs are parsed page by page, split into 1,000-character chunks with 200 overlap, embedded with Gemini (`gemini-embedding-001`, 3,072 dimensions), and stored in Atlas with `userId` and `conversationId` at the document root. `$vectorSearch` filters on both, so tenancy is enforced inside the index, not after it. Two retrieval paths exist: specific questions take the top 6 chunks by similarity, while "summarise this" style questions take evenly spaced chunks from every document, because cosine similarity cannot answer a question that is about the whole document. Follow-ups are rewritten into standalone queries before search.
 
-**Streaming.** `/agent/chat/stream` writes SSE frames (`meta`, `status`, `sources`, `token`, `done`, `title`), with a heartbeat so proxies do not cut a long image or PDF job. Closing the connection aborts generation, and the partial text is kept and saved rather than discarded. The non-streaming `/agent/chat` endpoint returns the same content as JSON, which is what the eval harness uses.
+**Streaming.** `/agent/chat/stream` writes SSE frames (`meta`, `status`, `sources`, `token`, `done`, and `title`, which goes out as soon as it is generated rather than at the end), with a heartbeat so proxies do not cut a long image or PDF job. Closing the connection aborts generation, and the partial text is kept and saved rather than discarded. The non-streaming `/agent/chat` endpoint returns the same content as JSON, which is what the eval harness uses.
 
 ## Decisions that mattered
 
