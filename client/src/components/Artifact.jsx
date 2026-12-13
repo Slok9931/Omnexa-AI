@@ -25,7 +25,6 @@ import {
   highlightLines,
   iconColorByExtension,
   languageByExtension,
-  slugify,
 } from "../utils/artifactUtils.js";
 import "./highlight.css";
 
@@ -333,6 +332,7 @@ function Artifact() {
   const fileSize = useMemo(() => formatBytes(new Blob([fileContent]).size), [fileContent]);
   const showPreview = view === "preview" && hasPreview;
   const isMultiFile = files.length > 1;
+  const isProjectArtifact = artifact?.type === "Project";
 
   // Reset the panel whenever a different artifact (or file) is opened. Keyed on
   // files.length rather than the array so streaming re-renders do not reset it.
@@ -351,11 +351,11 @@ function Artifact() {
   };
 
   const downloadProject = () => {
-    if (!isMultiFile) {
+    if (!isMultiFile && !isProjectArtifact) {
       downloadFile();
       return;
     }
-    saveBlob(createZipBlob(files), `${slugify(artifact?.title) || "project"}.zip`);
+    saveBlob(createZipBlob(files), "Archive.zip");
   };
 
   const handleTabKeyDown = (event) => {
@@ -463,10 +463,10 @@ function Artifact() {
               </a>
             ) : activeFile && (
               <IconButton
-                label={isMultiFile ? "Download project (.zip)" : `Download ${getBaseName(activeFile.name)}`}
+                label={isMultiFile || isProjectArtifact ? "Download project (.zip)" : `Download ${getBaseName(activeFile.name)}`}
                 onClick={downloadProject}
               >
-                {isMultiFile ? <Archive size={15} /> : <Download size={15} />}
+                {isMultiFile || isProjectArtifact ? <Archive size={15} /> : <Download size={15} />}
               </IconButton>
             )}
           </>

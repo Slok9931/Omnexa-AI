@@ -7,6 +7,7 @@ import { AGENT_IDS } from '../../../shared/agents.js';
  * such as "explain what a PDF is".
  */
 const MAKE = '(?:make|create|generate|build|write|draft|prepare|produce|export|turn)';
+const CHART_REQUEST = /\b(?:charts?|graphs?|plots?|histograms?|scatter ?plots?|heat ?maps?)\b/i;
 const RULES = [
   [
     'ppt',
@@ -18,7 +19,7 @@ const RULES = [
   ['pdf', new RegExp(`\\b${MAKE}\\b[^.?!]{0,60}\\bpdf\\b`, 'i')],
   [
     'diagram',
-    /\b(?:flow ?chart|sequence diagram|er diagram|class diagram|mind ?map|mermaid|architecture diagram|state diagram|gantt)\b/i,
+    new RegExp(`${CHART_REQUEST.source}|\\b(?:flow ?chart|sequence diagram|er diagram|class diagram|mind ?map|mermaid|architecture diagram|state diagram|gantt)\\b`, 'i'),
   ],
   [
     'image',
@@ -46,7 +47,9 @@ export const parseAgentName = (raw = '') => {
  */
 export const detectAgents = (prompt = '') =>
   RULES.map(([agent, pattern]) => [agent, prompt.search(pattern)])
-    .filter(([, index]) => index !== -1)
+    // A chart is a diagram deliverable. Do not also route it to image
+    // generation just because the prompt calls the chart an image or picture.
+    .filter(([agent, index]) => index !== -1 && !(agent === 'image' && CHART_REQUEST.test(prompt)))
     .sort((a, b) => a[1] - b[1])
     .map(([agent]) => agent);
 

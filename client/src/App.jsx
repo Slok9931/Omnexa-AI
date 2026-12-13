@@ -7,9 +7,17 @@ import { setUnauthorizedHandler } from "./utils/axios";
 import { clearUser, setPreferences, setUser } from "./redux/userSlice";
 import { pushToast } from "./redux/uiSlice";
 
+const DEFAULT_PAGE_TITLE = "Omnexa AI: one chat box, every specialist agent";
+
 function App() {
   const dispatch = useDispatch();
   const userId = useSelector((state) => state.user.user?._id);
+  const selectedConversationTitle = useSelector((state) => state.conversation.selectedConversation?.title);
+
+  useEffect(() => {
+    const title = selectedConversationTitle?.trim();
+    document.title = title ? `${title} | Omnexa AI` : DEFAULT_PAGE_TITLE;
+  }, [selectedConversationTitle]);
 
   // Any API call that answers 401 means the session is gone: return to sign-in.
   useEffect(() => {
