@@ -117,11 +117,23 @@ test('streams meta, tokens, done and a generated title for a first message', asy
 
   assert.match(res.headers['content-type'], /text\/event-stream/);
   const events = parseSSE(res.body);
-  assert.deepEqual(
-    events.map((e) => e.event),
-    ['meta', 'token', 'token', 'token', 'done', 'title'],
+  const names = events.map((e) => e.event);
+  const titles = events.filter((e) => e.event === 'title');
+
+  // The title is generated alongside the answer, so it is published the moment
+  // it exists instead of being held back until the answer finishes.
+  assert.equal(titles.length, 1, 'a first message gets exactly one title');
+  assert.equal(titles[0].data.title, 'Greeting');
+  assert.ok(
+    names.indexOf('title') < names.indexOf('done'),
+    'the title arrives before done, not after the answer finishes',
   );
-  assert.equal(events[0].data.agent, 'chat');
+  // The title is additive: it does not disturb the order of the answer events.
+  assert.deepEqual(
+    events.filter((e) => e.event !== 'title').map((e) => e.event),
+    ['meta', 'token', 'token', 'token', 'done'],
+  );
+  assert.equal(events.find((e) => e.event === 'meta').data.agent, 'chat');
   assert.equal(
     events
       .filter((e) => e.event === 'token')
@@ -129,8 +141,7 @@ test('streams meta, tokens, done and a generated title for a first message', asy
       .join(''),
     'Hello there',
   );
-  assert.equal(events.at(-2).data.message.content, 'Hello there');
-  assert.equal(events.at(-1).data.title, 'Greeting');
+  assert.equal(events.find((e) => e.event === 'done').data.message.content, 'Hello there');
 
   assert.deepEqual(
     clients.saved.map((m) => [m.role, m.content]),
@@ -307,9 +318,15 @@ test('a first-turn error still generates and emits the conversation title', asyn
   const clients = createFakeClients();
   const events = parseSSE((await stream(build(clients), { prompt: 'hi', agent: 'chat' })).body);
 
-  assert.ok(events.some((e) => e.event === 'error'));
-  assert.equal(events.at(-1).event, 'title');
-  assert.equal(events.at(-1).data.title, 'Greeting');
+  const titleIndex = events.findIndex((e) => e.event === 'title');
+  const errorIndex = events.findIndex((e) => e.event === 'error');
+  assert.ok(errorIndex > -1, 'the turn still fails');
+  assert.ok(titleIndex > -1, 'a failed first turn still gets its title');
+  assert.ok(
+    titleIndex < errorIndex,
+    'the title is published as soon as it is generated, before the error closes the turn',
+  );
+  assert.equal(events[titleIndex].data.title, 'Greeting');
   assert.deepEqual(clients.renamed, ['Greeting']);
 });
 
