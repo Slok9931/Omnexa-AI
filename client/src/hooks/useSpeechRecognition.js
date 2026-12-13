@@ -48,6 +48,7 @@ export function useSpeechRecognition({ onTranscript, onError }) {
     typeof navigator.mediaDevices?.getUserMedia === "function";
 
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const sessionRef = useRef(null);
   const uploadingRef = useRef(false);
   const handlers = useRef({ onTranscript, onError });
@@ -74,6 +75,7 @@ export function useSpeechRecognition({ onTranscript, onError }) {
         return;
       }
 
+      setTranscribing(true);
       uploadingRef.current = true;
       try {
         const body = new FormData();
@@ -87,6 +89,7 @@ export function useSpeechRecognition({ onTranscript, onError }) {
         fail(`${apiError.message} (${apiError.code || "TRANSCRIBE_FAILED"})`, error);
       } finally {
         uploadingRef.current = false;
+        setTranscribing(false);
       }
     },
     [fail],
@@ -192,5 +195,5 @@ export function useSpeechRecognition({ onTranscript, onError }) {
     [],
   );
 
-  return { supported, listening, toggle: listening ? stop : start, stop, cancel };
+  return { supported, listening, transcribing, toggle: listening ? stop : start, stop, cancel };
 }

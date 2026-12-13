@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Paperclip, Plus, Send, Square, X } from "lucide-react";
+import { LoaderCircle, Mic, MicOff, Paperclip, Plus, Send, Square, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import DocumentChips from "./DocumentChips";
 import { useChatStream } from "../hooks/useChatStream";
@@ -52,7 +52,7 @@ function ChatInput() {
     element.style.height = `${Math.min(element.scrollHeight, MAX_TEXTAREA_PX)}px`;
   }, [value]);
 
-  const { supported: voiceSupported, listening, toggle: toggleVoice, cancel: cancelVoice } = useSpeechRecognition({
+  const { supported: voiceSupported, listening, transcribing, toggle: toggleVoice, cancel: cancelVoice } = useSpeechRecognition({
     onTranscript: (text) => setValue((current) => (current ? `${current} ${text}` : text)),
     onError: (message) => dispatch(pushToast({ type: "error", message })),
   });
@@ -220,6 +220,18 @@ function ChatInput() {
           </div>
 
           <div className="flex items-center gap-1">
+            {(listening || transcribing) && (
+              <span role="status" className="mr-1 inline-flex items-center gap-2 rounded-full border border-red-400/15 bg-red-400/5 px-2.5 py-1 text-[11px] font-medium text-red-200/90">
+                {listening ? (
+                  <span aria-hidden="true" className="voice-wave flex h-3 items-center gap-0.5">
+                    {[0, 1, 2, 3, 4].map((bar) => <span key={bar} className="voice-wave-bar" style={{ animationDelay: `${bar * 90}ms` }} />)}
+                  </span>
+                ) : (
+                  <LoaderCircle size={12} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                )}
+                {listening ? "Listening…" : "Transcribing…"}
+              </span>
+            )}
             {voiceSupported && (
               <button
                 type="button"
