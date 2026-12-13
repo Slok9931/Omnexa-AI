@@ -319,7 +319,10 @@ test('an explicit agent choice is never expanded into a team', async () => {
     { prompt: TEAM_PROMPT, agent: 'chat' },
     { model: team({ plan: PLAN }), stored: [] },
   );
-  assert.deepEqual(events[0].data, { agent: 'chat' });
+  // The title frame can land before meta, so find meta rather than assuming it
+  // leads the stream: what matters is the agent it names.
+  const meta = events.find((e) => e.event === 'meta');
+  assert.deepEqual(meta.data, { agent: 'chat' });
   assert.ok(!events.some((e) => e.event === 'status' && /Step \d/.test(e.data.message)));
 });
 
