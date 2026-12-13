@@ -1,0 +1,82 @@
+name: Autofix formatting
+
+# Commits made in the GitHub web editor never touch a local checkout, so no
+# pre-commit hook can run for them: GitHub creates those commits on the server.
+# This job formats just the files a push touched and commits the result back,
+# so a change made in the browser cannot leave main failing `format:check`.
+#
+# A GITHUB_TOKEN push does not trigger workflows, so this cannot loop, and the
+# commit it makes is formatting only. For a gate before the push instead of a
+# correction after it, run `npm run format` in server/ before committing.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autofix-main
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install the server toolchain
+        working-directory: server
+        run: npm ci --no-audit --no-fund
+
+      # Only the files this push changed are rewritten, so unrelated files keep
+      # whatever state they are in and the commit stays small.
+      - name: Format and fix the files this push changed
+        working-directory: server
+        run: |
+          set -euo pipefail
+          base="${{ github.event.before }}"
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-list --max-parents=0 HEAD)"
+          fi
+
+          mapfile -t fmt < <(
+            git diff --name-only --relative --diff-filter=ACMR "$base" HEAD |
+              grep -E '\.(js|mjs|cjs|jsx|json|md|css|ya?ml)$' |
+              grep -v '^package-lock\.json$' || true
+          )
+          if [ "${#fmt[@]}" -eq 0 ]; then
+            echo 'No formattable files in this push.'
+            exit 0
+          fi
+          printf 'Formatting: %s\n' "${fmt[*]}"
+          npx prettier --write "${fmt[@]}"
+
+          mapfile -t js < <(printf '%s\n' "${fmt[@]}" | grep -E '\.(js|mjs|cjs|jsx)$' || true)
+          if [ "${#js[@]}" -gt 0 ]; then
+            # A file with errors --fix cannot settle still fails the CI lint
+            # step, so this does not need to fail the autofix as well.
+            npx eslint --fix "${js[@]}" || true
+          fi
+
+      - name: Commit the result
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo 'Already formatted.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'style: format the files the last push changed'
+          git push
