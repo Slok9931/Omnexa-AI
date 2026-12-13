@@ -228,7 +228,7 @@ function ChatInput() {
                   </span>
                 Listening…
               </span>
-            ) : <InfinityLoader label="Transcribing…" size="xs" className="mr-1 rounded-full border border-red-400/15 bg-red-400/5 px-2.5 py-1 !gap-2 !text-[11px] !font-medium !text-red-200/90 [&_svg]:!text-red-200/90" />)}
+            ) : <InfinityLoader label="Transcribing…" size="xs" className="mr-1 rounded-full border border-red-400/15 bg-red-400/5 px-2.5 py-1 gap-2! text-[11px]! font-medium! text-red-200/90! [&_svg]:text-red-200/90!" />)}
             {voiceSupported && (
               <button
                 type="button"
