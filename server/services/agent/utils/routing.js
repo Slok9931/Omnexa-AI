@@ -19,7 +19,10 @@ const RULES = [
   ['pdf', new RegExp(`\\b${MAKE}\\b[^.?!]{0,60}\\bpdf\\b`, 'i')],
   [
     'diagram',
-    new RegExp(`${CHART_REQUEST.source}|\\b(?:flow ?chart|sequence diagram|er diagram|class diagram|mind ?map|mermaid|architecture diagram|state diagram|gantt)\\b`, 'i'),
+    new RegExp(
+      `${CHART_REQUEST.source}|\\b(?:flow ?chart|sequence diagram|er diagram|class diagram|mind ?map|mermaid|architecture diagram|state diagram|gantt)\\b`,
+      'i',
+    ),
   ],
   [
     'image',
