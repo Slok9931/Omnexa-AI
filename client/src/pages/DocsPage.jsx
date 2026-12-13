@@ -112,12 +112,12 @@ function DocsPage() {
                 <button type="button" onClick={() => setActiveId(chapters[Math.min(chapters.length - 1, activeIndex + 1)].id)} disabled={activeIndex === chapters.length - 1} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/8 text-slate-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-30" aria-label="Next chapter"><ArrowRight size={15} /></button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 p-2 sm:p-4">
+            <div className="min-h-0 flex-1">
               <iframe
                 key={activeChapter.id}
                 src={viewerUrl}
                 title={`${activeChapter.title} — System Design PDF`}
-                className="h-full min-h-0 w-full rounded-xl border border-white/8 bg-[#202124]"
+                className="h-full min-h-0 w-full bg-transparent"
               />
             </div>
           </section>
