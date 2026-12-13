@@ -61,7 +61,7 @@ Failures before streaming starts (unknown conversation, validation, rate limit) 
 | `sources` | `{ sources: [{ title, url?, snippet, page?, documentId? }] }` | Citations. Web sources have a `url`; PDF sources have a `page` and no `url`. Also sent when web research ran before a PDF, deck, diagram or code answer |
 | `token` | `{ text }` | A piece of the answer |
 | `done` | `{ message }` | The saved assistant message (with `_id`, `artifacts`, `images`) |
-| `title` | `{ title }` | Generated title, after the first exchange only |
+| `title` | `{ title }` | Generated title, first exchange only. Sent as soon as it is generated, so it can arrive before `done` and even before `meta` |
 | `error` | `{ message, code, status }` | Terminal; the stream then closes |
 
 Closing the connection aborts generation; the partial answer is saved.
