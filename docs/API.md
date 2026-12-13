@@ -82,6 +82,18 @@ Token use for the signed-in user. Not counted against the chat rate limit.
 
 `budget` is `null` when no daily limit is set. `days` holds the last 30 UTC days, oldest first. When the allowance is spent, `POST /agent/chat` and `/agent/chat/stream` answer `429` with code `DAILY_BUDGET_REACHED` and the budget, usage and reset time in `details`.
 
+## Developer (allow-listed emails only)
+
+Served through the gateway at `/agent/dev/*`. The gateway answers `403` unless the session's email is in `DEVELOPER_EMAILS`, and these routes are not counted against the chat rate limit. Responses hold timings, agents, outcomes and token counts, never message text.
+
+| Route | Returns |
+| --- | --- |
+| `GET /agent/dev/access` | `{ "allowed": true \| false }` for the signed-in user. Any signed-in user may call it. |
+| `GET /agent/dev/summary?days=1\|7\|30` | The six metrics and their breakdowns (`taskSuccess`, `toolSelection`, `relevance`, `faithfulness`, `latency`, `cost`, `byAgent`, `daily`). Rates are `null` when there is no data. |
+| `GET /agent/dev/turns?limit=25` | The latest turns, newest first (up to 100). |
+| `GET /agent/dev/eval/routing` | The last routing check and how many labelled prompts exist. |
+| `POST /agent/dev/eval/routing` | Runs the routing check. `409 EVAL_BUSY` if one is running, `429 EVAL_COOLDOWN` if one finished a moment ago. |
+
 ## Documents (PDF Q&A)
 
 PDFs belong to one conversation. Uploading needs `GOOGLE_API_KEY`, `MONGODB_URI`, and the MongoDB Atlas Vector Search index configured in `server/services/agent/rag/atlas-vector-index.json`; otherwise uploads answer `503 RAG_NOT_CONFIGURED` and listing returns `enabled: false`.

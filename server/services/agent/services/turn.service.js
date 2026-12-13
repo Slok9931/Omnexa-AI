@@ -3,6 +3,7 @@ import { getModel } from '../config/llmModels.js';
 import { FAILURE_REPLY } from '../utils/failure.js';
 import { composePrompt } from '../utils/prompt.js';
 import { contentToText, truncate } from '../utils/text.js';
+import { buildTurnRecord, classifyOutcome } from '../utils/telemetry.js';
 import { createCollector, runWithUsage } from '../utils/usage.js';
 
 // Enough that the memory step can fold older turns into a summary instead of losing them.
@@ -16,7 +17,16 @@ const FALLBACK_TITLE_CHARS = 40;
  *   prepare()  - ownership check, load history, persist the user message
  *   execute()  - run the agent graph, persist the assistant message
  */
-export const createTurnService = ({ graph, chatClient, authClient, documents, usage, logger }) => {
+export const createTurnService = ({
+  graph,
+  chatClient,
+  authClient,
+  documents,
+  usage,
+  telemetry,
+  judge,
+  logger,
+}) => {
   const prepare = async ({ userId, body }) => {
     // Cost control: refuse before anything is saved, so a blocked message leaves no trace.
     const allowance = usage ? await usage.check(userId) : { limited: false };
@@ -77,6 +87,7 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, us
       attachments: turnAttachments,
       history,
       hasDocuments,
+      regenerate: Boolean(regenerate),
       isFirstTurn: stored.length === 0 && !regenerate,
       instructions: preferences.customInstructions ?? '',
       webContext: preferences.webContext !== false,
@@ -86,6 +97,34 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, us
   const execute = async (turn, { emit = () => {}, signal } = {}) => {
     let result;
     const collector = createCollector();
+    const startedAt = Date.now();
+    let firstTokenAt = null;
+    let plannedAgents = null;
+    // Time to first token, for the developer page. Everything else passes through untouched.
+    const timedEmit = (event, data) => {
+      if (event === 'token' && firstTokenAt === null) firstTokenAt = Date.now();
+      if (event === 'meta') plannedAgents = data.agents ?? [data.agent];
+      emit(event, data);
+    };
+    const note = ({ from = result, answer = '', aborted = false, error = false }) =>
+      telemetry?.recordTurn(
+        buildTurnRecord({
+          turn,
+          result: from,
+          collector,
+          status: classifyOutcome({
+            result: from,
+            answer,
+            aborted,
+            error,
+            failureReply: FAILURE_REPLY,
+          }),
+          startedAt,
+          firstTokenAt,
+          plannedAgents,
+          endedAt: Date.now(),
+        }),
+      );
     try {
       result = await runWithUsage(collector, () =>
         graph.invoke(
@@ -104,19 +143,23 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, us
           // The signal is passed via `configurable` only. Handing it to LangGraph
           // itself would abort the whole run and discard the partial answer;
           // nodes observe it and return what they have so far instead.
-          { configurable: { emit, signal, documents, logger }, recursionLimit: 60 },
+          { configurable: { emit: timedEmit, signal, documents, logger }, recursionLimit: 60 },
         ),
       );
     } catch (error) {
       // A stopped or failed turn still spent tokens.
       await usage?.record(turn.userId, { agent: turn.agent, ...collector });
+      await note({ aborted: Boolean(signal?.aborted), error: !signal?.aborted });
       if (signal?.aborted) return { aborted: true };
       throw error;
     }
     await usage?.record(turn.userId, { agent: result?.agent, ...collector, turn: true });
 
     const answer = result?.aiResponse ?? '';
-    if (signal?.aborted && !answer.trim()) return { aborted: true };
+    if (signal?.aborted && !answer.trim()) {
+      await note({ aborted: true });
+      return { aborted: true };
+    }
     // An agent that finished without saying anything still owes the user a reply.
     if (!answer.trim()) {
       logger?.warn(
@@ -134,7 +177,26 @@ export const createTurnService = ({ graph, chatClient, authClient, documents, us
       sources: result.sources ?? [],
       agent: result.agent,
     });
+
+    await note({ answer, aborted: Boolean(signal?.aborted) });
+    gradeInBackground({ turn, result, answer });
     return { aborted: Boolean(signal?.aborted), message, agent: result.agent };
+  };
+
+  /**
+   * Hands a share of good answers to the judge. It runs after the reply has
+   * been sent, never delays the user, and a failure only costs a data point.
+   */
+  const gradeInBackground = ({ turn, result, answer }) => {
+    if (!judge?.shouldJudge() || !answer.trim() || answer === FAILURE_REPLY || result?.halted)
+      return;
+    const agents = result?.plan?.map((step) => step.agent) ?? [result?.agent];
+    // Only a single rag or search answer has evidence that belongs to it.
+    const evidence =
+      agents.length === 1 && ['rag', 'search'].includes(agents[0]) ? result.evidence : '';
+    judge
+      .judge({ id: turn.conversationId, agents, question: turn.prompt, answer, evidence })
+      .catch((error) => logger?.warn({ err: error }, 'grading failed'));
   };
 
   /** A short title for the first exchange. Never throws: a title is cosmetic. */

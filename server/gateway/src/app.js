@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { createAuthMiddleware } from './middleware/auth.js';
+import { createDeveloperGuard } from './middleware/developerGuard.js';
 import { createServiceProxy } from './proxy.js';
 import { createRateLimiter } from '../../shared/http/rateLimit.js';
 import { errorHandler, notFoundHandler } from '../../shared/http/errorHandler.js';
@@ -16,6 +17,7 @@ import { healthRouter } from '../../shared/http/health.js';
 export const createApp = ({ config, redis, logger }) => {
   const app = express();
   const protect = createAuthMiddleware({ redis });
+  const { isDeveloper, requireDeveloper } = createDeveloperGuard(config.DEVELOPER_EMAILS);
   const proxyTo = (target, targetPath = '') =>
     createServiceProxy({ target, targetPath, internalKey: config.INTERNAL_API_KEY, logger });
 
@@ -58,6 +60,9 @@ export const createApp = ({ config, redis, logger }) => {
   });
   app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences'));
   app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL));
+  // Developer page: only allow-listed emails, and not subject to the chat request limiter.
+  app.get('/agent/dev/access', protect, (req, res) => res.json({ allowed: isDeveloper(req.user) }));
+  app.use('/agent/dev', protect, requireDeveloper, proxyTo(config.AGENT_SERVICE_URL, '/dev'));
   // The usage page is read-only and polled by the UI, so it skips the chat request limiter.
   app.use('/agent/usage', protect, proxyTo(config.AGENT_SERVICE_URL, '/usage'));
   app.use(

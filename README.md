@@ -62,9 +62,21 @@ An AI workspace where one chat box routes your request to the right specialist a
 
 - A **Usage** page (sidebar button or `Ctrl/Cmd+K`) shows tokens used today, a 30-day chart and a per-agent breakdown
 - Every model call is metered through a LangChain callback, using the provider's reported token counts or an estimate when it reports none
-- A **daily token allowance** per user (`DAILY_TOKEN_BUDGET`, default 200,000; `0` turns it off). When it is spent, new messages are refused before anything is saved, and the allowance resets at midnight UTC
+- A **daily token allowance** per user (`DAILY_TOKEN_BUDGET`, default 500,000; `0` turns it off). When it is spent, new messages are refused before anything is saved, and the allowance resets at midnight UTC
 - Identical web searches are served from a Redis cache (`SEARCH_CACHE_TTL_SECONDS`, default 1 hour), so repeated questions cost no search credits
 - Optional per-reply ceiling with `MAIN_MAX_TOKENS`
+
+**Developer page**
+
+A page for the people who run Omnexa, opened from the **Developer** button in the sidebar. The button appears only for emails listed in `DEVELOPER_EMAILS` on the gateway, and the gateway enforces it on every request.
+
+- **Task success rate:** share of turns that finished and delivered what their agent promises (a file, an image, a diagram)
+- **Tool selection accuracy:** a routing check that runs labelled prompts through the real router, plus live numbers for how often the planner was needed or fell back
+- **Answer relevance and faithfulness:** a judge model grades a sample of real answers (`JUDGE_SAMPLE_RATE`, default 10%); faithfulness is graded against the PDF excerpts or web results the answer was built from
+- **Latency:** median and slowest 5% per turn, and time to first token
+- **Cost:** tokens per turn, by model, and dollars when `MODEL_PRICES` is set
+- Only timings, agents, outcomes and token counts are stored (in Redis, capped at the latest 2,000 turns for 30 days). Messages and files are never stored by this page
+- Turns from before the page was deployed are not included
 
 **Workspace**
 
@@ -163,9 +175,13 @@ Each service validates its environment at boot and exits with a readable list of
 | `AGENT_SERVICE_URL`                                                  | chat           | Optional; lets a conversation delete also remove its PDF data                                                                                                                                                                                                                                                                         |
 | `CLOUDINARY_*`                                                       | agent          | Hosts generated files and images                                                                                                                                                                                                                                                                                                      |
 | `GROQ_MODEL`, `GROQ_FAST_MODEL`, `CODING_MODEL`, `CODING_MAX_TOKENS` | agent          | Swap models without code changes                                                                                                                                                                                                                                                                                                      |
-| `DAILY_TOKEN_BUDGET`                                                 | agent          | Tokens each user may use per UTC day (default 200000; `0` = unlimited). Checked before a message is saved, so one turn can run past it |
+| `DAILY_TOKEN_BUDGET`                                                 | agent          | Tokens each user may use per UTC day (default 500000; `0` = unlimited). Checked before a message is saved, so one turn can run past it |
 | `SEARCH_CACHE_TTL_SECONDS`                                           | agent          | How long an identical web search is reused (default 3600; `0` = off). Uses `REDIS_URL` |
 | `MAIN_MAX_TOKENS`                                                    | agent          | Optional cap on one reply from the main model. Unset by default; a low value can cut off long PDF and deck output |
+| `DEVELOPER_EMAILS`                                                   | gateway        | Comma-separated emails allowed to open the developer page (any letter case). Empty means nobody |
+| `JUDGE_SAMPLE_RATE`                                                  | agent          | Share of finished turns graded by the judge model, 0 to 1 (default 0.1; `0` turns grading off). Judge calls use tokens |
+| `GROQ_JUDGE_MODEL`                                                   | agent          | Model that grades answers. Defaults to `GROQ_MODEL`; use a different model than the one being graded when you can |
+| `MODEL_PRICES`                                                       | agent          | Optional JSON of USD per million tokens by model, e.g. `{"openai/gpt-oss-120b":{"input":0.15,"output":0.6}}`. Check your provider's current prices |
 | `AGENT_RATE_LIMIT_MAX` / `_WINDOW_SECONDS`                           | gateway        | Default 40 requests per 10 minutes per user                                                                                                                                                                                                                                                                                           |
 | `VITE_SERVER_URL`, `VITE_FIREBASE_API_KEY`                           | client         | Build-time                                                                                                                                                                                                                                                                                                                            |
 

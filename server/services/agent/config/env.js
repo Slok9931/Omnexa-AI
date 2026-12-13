@@ -27,6 +27,10 @@ export const loadConfig = (source = process.env) =>
       MAX_DOCUMENTS_PER_CONVERSATION: positiveInt(5),
       // Cost controls. A daily token allowance per user (UTC day); 0 turns the limit off.
       DAILY_TOKEN_BUDGET: z.coerce.number().int().nonnegative().default(500000),
+      // Developer page: share of finished turns graded by the judge model (0 turns grading off).
+      JUDGE_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+      // Developer page: USD per million tokens by model, as JSON, e.g. {"model":{"input":0.15,"output":0.6}}. Optional.
+      MODEL_PRICES: z.string().default(''),
       // How long an identical web search is reused; 0 turns the cache off.
       SEARCH_CACHE_TTL_SECONDS: z.coerce.number().int().nonnegative().default(3600),
     },

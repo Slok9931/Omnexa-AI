@@ -15,6 +15,7 @@ import Artifact from "../components/Artifact";
 import CommandPalette from "../components/CommandPalette";
 import SettingsModal from "../components/SettingsModal";
 import UsageModal from "../components/UsageModal";
+import DeveloperPage from "../components/DeveloperPage";
 import LoginPage from "./LoginPage";
 import InfinityLoader from "../components/InfinityLoader";
 
@@ -24,7 +25,7 @@ function Home() {
   const dispatch = useDispatch();
   const store = useStore();
   const { user, checked } = useSelector((state) => state.user);
-  const { paletteOpen, settingsOpen, usageOpen } = useSelector((state) => state.ui);
+  const { paletteOpen, settingsOpen, usageOpen, developerOpen } = useSelector((state) => state.ui);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const signInInProgress = useRef(false);
 
@@ -91,6 +92,7 @@ function Home() {
           {paletteOpen && <CommandPalette />}
           {settingsOpen && <SettingsModal />}
           {usageOpen && <UsageModal />}
+          {developerOpen && <DeveloperPage />}
         </>
       )}
       {!user && <LoginPage onSignIn={handleGoogleSignIn} isSigningIn={isSigningIn} />}

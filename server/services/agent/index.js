@@ -8,6 +8,11 @@ import { createDocumentService } from './services/document.service.js';
 import { createDocumentStore } from './rag/documentStore.js';
 import { createGeminiEmbeddings } from './rag/embeddings.js';
 import { createUsageStore } from './utils/usage.js';
+import { createTelemetryStore, parseModelPrices } from './utils/telemetry.js';
+import { createJudge } from './utils/judge.js';
+import { createRoutingEvalRunner } from './utils/routingEval.js';
+import { ROUTING_CASES } from './eval/routingCases.js';
+import { decideRoute } from './graph/router.js';
 import { createJsonCache } from './utils/cache.js';
 import { setSearchCache } from './config/tavily.js';
 import { createRedis } from '../../shared/redis/redis.js';
@@ -20,6 +25,17 @@ const logger = createLogger('agent', { level: config.LOG_LEVEL });
 // Redis backs the cost controls: per-user token counters and the web-search cache.
 const redis = createRedis(config.REDIS_URL, logger);
 const usage = createUsageStore({ redis, dailyBudget: config.DAILY_TOKEN_BUDGET, logger });
+const telemetry = createTelemetryStore({
+  redis,
+  prices: parseModelPrices(config.MODEL_PRICES, logger),
+  logger,
+});
+const judge = createJudge({ telemetry, sampleRate: config.JUDGE_SAMPLE_RATE, logger });
+const routingEval = createRoutingEvalRunner({
+  cases: ROUTING_CASES,
+  decide: decideRoute,
+  telemetry,
+});
 if (config.SEARCH_CACHE_TTL_SECONDS > 0) {
   setSearchCache(createJsonCache({ redis, ttlSeconds: config.SEARCH_CACHE_TTL_SECONDS, logger }));
 }
@@ -71,6 +87,8 @@ const turns = createTurnService({
   logger,
   documents,
   usage,
+  telemetry,
+  judge,
   chatClient,
   authClient: createAuthClient({
     baseURL: config.AUTH_SERVICE_URL,
@@ -78,7 +96,14 @@ const turns = createTurnService({
   }),
 });
 
-const app = createApp({ config, logger, turns, documents, usage });
+const app = createApp({
+  config,
+  logger,
+  turns,
+  documents,
+  usage,
+  dev: { telemetry, routingEval },
+});
 const server = app.listen(config.PORT, () =>
   logger.info(`Agent service is running on port ${config.PORT}`),
 );

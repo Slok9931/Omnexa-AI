@@ -111,5 +111,11 @@ export const ragAgent = async (state, config) => {
     new HumanMessage(state.rawPrompt),
   ];
   const { text } = await streamAnswer({ llm, messages, emit, signal });
-  return { aiResponse: text, sources, images: [], artifacts: [] };
+  return {
+    aiResponse: text,
+    sources,
+    images: [],
+    artifacts: [],
+    evidence: excerpts.map((excerpt) => `[${excerpt.n}] ${excerpt.text}`).join('\n\n'),
+  };
 };

@@ -32,6 +32,13 @@ const builders = {
       temperature: 0,
       callbacks,
     }),
+  // Grades answers. Set GROQ_JUDGE_MODEL to a different model than the one being graded.
+  judge: () =>
+    new ChatGroq({
+      model: process.env.GROQ_JUDGE_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+      temperature: 0,
+      callbacks,
+    }),
   coding: () =>
     new ChatOpenRouter({
       model: process.env.CODING_MODEL || 'deepseek/deepseek-chat',
@@ -41,7 +48,13 @@ const builders = {
     }),
 };
 
-const KIND_BY_ROLE = { router: 'fast', title: 'fast', intent: 'fast', coding: 'coding' };
+const KIND_BY_ROLE = {
+  router: 'fast',
+  title: 'fast',
+  intent: 'fast',
+  judge: 'judge',
+  coding: 'coding',
+};
 
 export const getModel = async (role) => {
   if (overrides.has(role)) return overrides.get(role);

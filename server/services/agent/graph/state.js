@@ -43,6 +43,10 @@ export const agentState = Annotation.Root({
   hasDocuments: Annotation(),
   /** The agent running right now. */
   agent: Annotation(),
+  /** How the plan was chosen: forced, rules, planner or fallback. Used by the developer page. */
+  routeVia: Annotation(),
+  /** The text the answer was built from (PDF excerpts or web results). Used to grade faithfulness. */
+  evidence: Annotation(),
   /** Ordered steps [{ agent, task }]. One step for most requests; several when agents must team up. */
   plan: Annotation(),
   /** Index of the step being run. */

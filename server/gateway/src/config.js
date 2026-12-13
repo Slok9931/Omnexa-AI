@@ -10,6 +10,8 @@ export const loadConfig = (source = process.env) =>
       AUTH_SERVICE_URL: z.string().url(),
       CHAT_SERVICE_URL: z.string().url(),
       AGENT_SERVICE_URL: z.string().url(),
+      // Comma-separated emails that may open the developer page. Empty means nobody.
+      DEVELOPER_EMAILS: z.string().default(''),
       AGENT_RATE_LIMIT_MAX: positiveInt(40),
       AGENT_RATE_LIMIT_WINDOW_SECONDS: positiveInt(600),
       AUTH_RATE_LIMIT_MAX: positiveInt(20),

@@ -7,6 +7,7 @@ import { createDocumentsController } from './controllers/documents.controller.js
 import { createDocumentsRouter } from './routes/documents.route.js';
 import { createDocumentService } from './services/document.service.js';
 import { createUsageRouter } from './routes/usage.route.js';
+import { createDevRouter } from './routes/dev.route.js';
 
 const DISABLED_DOCUMENTS = createDocumentService({
   store: null,
@@ -24,6 +25,7 @@ export const createApp = ({
   turns,
   documents = DISABLED_DOCUMENTS,
   usage = null,
+  dev = null,
   ready = {},
 }) => {
   const app = express();
@@ -42,6 +44,7 @@ export const createApp = ({
     createAgentRouter(controller),
     createTranscribeRouter(transcribeController),
     ...(usage ? [createUsageRouter(usage)] : []),
+    ...(dev ? [createDevRouter(dev)] : []),
     createDocumentsRouter(documentsController, { maxMb: documents.limits.maxMb }),
   );
 

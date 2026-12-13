@@ -34,6 +34,7 @@ before(async () => {
     });
   stub.all('/echo', echo);
   stub.all('/preferences', echo);
+  stub.get('/dev/summary', (_req, res) => res.json({ ok: true }));
   stub.post('/upload', (req, res) => {
     const parts = [];
     req.on('data', (part) => parts.push(part));
@@ -63,6 +64,7 @@ before(async () => {
     AUTH_SERVICE_URL: url,
     CHAT_SERVICE_URL: url,
     AGENT_SERVICE_URL: url,
+    DEVELOPER_EMAILS: ' ADA@x.dev , someone@else.dev ',
     AGENT_RATE_LIMIT_MAX: 3,
     AGENT_RATE_LIMIT_WINDOW_SECONDS: 60,
     AUTH_RATE_LIMIT_MAX: 100,
@@ -71,6 +73,10 @@ before(async () => {
   gatewayServer = createApp({ config, redis, logger: silent }).listen(0);
   await new Promise((resolve) => gatewayServer.once('listening', resolve));
   base = `http://127.0.0.1:${gatewayServer.address().port}`;
+  store.set(
+    sessionKey('plain'),
+    JSON.stringify({ userId: 'u-2', name: 'Bob', email: 'bob@x.dev' }),
+  );
   store.set(sessionKey('good'), JSON.stringify({ userId: 'u-1', name: 'Ada', email: 'ada@x.dev' }));
 });
 
@@ -183,4 +189,26 @@ test('multipart uploads pass through the proxy byte for byte', async () => {
     0,
     'same size as sending directly to the service',
   );
+});
+
+test('developer routes admit only allow-listed emails, whatever the letter case', async () => {
+  assert.equal((await request(base).get('/agent/dev/summary')).status, 401);
+  const plain = await request(base).get('/agent/dev/summary').set('Cookie', 'sessionId=plain');
+  assert.equal(plain.status, 403);
+  const dev = await authed(request(base).get('/agent/dev/summary'));
+  assert.equal(dev.status, 200);
+  assert.deepEqual(dev.body, { ok: true });
+});
+
+test('the access check tells the UI who may see the developer page', async () => {
+  assert.deepEqual((await authed(request(base).get('/agent/dev/access'))).body, { allowed: true });
+  const plain = await request(base).get('/agent/dev/access').set('Cookie', 'sessionId=plain');
+  assert.deepEqual(plain.body, { allowed: false });
+  assert.equal((await request(base).get('/agent/dev/access')).status, 401);
+});
+
+test('developer routes are not counted against the chat rate limit', async () => {
+  for (let i = 0; i < 6; i += 1) {
+    assert.equal((await authed(request(base).get('/agent/dev/summary'))).status, 200);
+  }
 });

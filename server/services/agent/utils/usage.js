@@ -15,7 +15,7 @@ const CHARS_PER_TOKEN = 4;
 const KEEP_DAYS = 40;
 const DAY_MS = 86_400_000;
 
-export const createCollector = () => ({ input: 0, output: 0, calls: 0, estimated: 0 });
+export const createCollector = () => ({ input: 0, output: 0, calls: 0, estimated: 0, models: {} });
 
 /** Runs `fn` so that every model call inside it is counted into `collector`. */
 export const runWithUsage = (collector, fn) => scope.run(collector, fn);
@@ -39,20 +39,25 @@ export class UsageCallback extends BaseCallbackHandler {
   name = 'omnexa-usage';
   // Wait for the handler so the numbers are in before the turn is recorded.
   awaitHandlers = true;
-  #prompts = new Map();
+  #calls = new Map();
 
-  handleLLMStart(_llm, prompts, runId) {
-    this.#prompts.set(runId, promptChars(prompts));
+  #remember(llm, input, runId, metadata) {
+    const model = metadata?.ls_model_name ?? llm?.kwargs?.model ?? llm?.id?.at(-1) ?? 'unknown';
+    this.#calls.set(runId, { chars: promptChars(input), model: String(model) });
   }
 
-  handleChatModelStart(_llm, messages, runId) {
-    this.#prompts.set(runId, promptChars(messages));
+  handleLLMStart(llm, prompts, runId, _parent, _extra, _tags, metadata) {
+    this.#remember(llm, prompts, runId, metadata);
+  }
+
+  handleChatModelStart(llm, messages, runId, _parent, _extra, _tags, metadata) {
+    this.#remember(llm, messages, runId, metadata);
   }
 
   handleLLMEnd(result, runId) {
     const collector = scope.getStore();
-    const chars = this.#prompts.get(runId) ?? 0;
-    this.#prompts.delete(runId);
+    const { chars = 0, model = 'unknown' } = this.#calls.get(runId) ?? {};
+    this.#calls.delete(runId);
     if (!collector) return;
 
     let usage = reportedUsage(result);
@@ -71,10 +76,14 @@ export class UsageCallback extends BaseCallbackHandler {
     }
     collector.input += usage.input;
     collector.output += usage.output;
+    const perModel = (collector.models[model] ??= { input: 0, output: 0, calls: 0 });
+    perModel.input += usage.input;
+    perModel.output += usage.output;
+    perModel.calls += 1;
   }
 
   handleLLMError(_error, runId) {
-    this.#prompts.delete(runId);
+    this.#calls.delete(runId);
   }
 }
 

@@ -258,7 +258,8 @@ export const searchAgent = async (state, config) => {
       snippet: content.slice(0, SNIPPET_CHARS),
     }));
     emit('sources', { sources });
-    return { searchResults: { results }, sources, images: response.images || [] };
+    const evidence = results.map(({ title, content }) => `${title}\n${content}`).join('\n\n');
+    return { searchResults: { results }, sources, images: response.images || [], evidence };
   } catch (error) {
     console.error('Search failed:', error.message); // eslint-disable-line no-console
     emit('status', { message: 'Search is unavailable, answering from general knowledge…' });
