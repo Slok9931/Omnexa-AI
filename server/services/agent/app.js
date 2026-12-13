@@ -1,6 +1,8 @@
 import express from 'express';
 import { createAgentController } from './controllers/agent.controller.js';
-import { createAgentRouter } from './routes/agent.route.js';
+import { createAgentRouter, createTranscribeRouter } from './routes/agent.route.js';
+import { createTranscribeController } from './controllers/transcribe.controller.js';
+import { createTranscribeService } from './services/transcribe.service.js';
 import { createDocumentsController } from './controllers/documents.controller.js';
 import { createDocumentsRouter } from './routes/documents.route.js';
 import { createDocumentService } from './services/document.service.js';
@@ -27,6 +29,8 @@ export const createApp = ({
   const app = express();
   const controller = createAgentController({ turns, logger });
   const documentsController = createDocumentsController({ documents });
+  const transcribe = createTranscribeService({ apiKey: config.GOOGLE_API_KEY, logger });
+  const transcribeController = createTranscribeController({ transcribe });
 
   app.disable('x-powered-by');
   app.use(requestId(), requestLogger(logger), express.json({ limit: '1mb' }));
@@ -36,6 +40,7 @@ export const createApp = ({
     requireInternalKey(config.INTERNAL_API_KEY),
     identifyUser,
     createAgentRouter(controller),
+    createTranscribeRouter(transcribeController),
     ...(usage ? [createUsageRouter(usage)] : []),
     createDocumentsRouter(documentsController, { maxMb: documents.limits.maxMb }),
   );
