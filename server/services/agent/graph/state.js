@@ -36,6 +36,8 @@ export const agentState = Annotation.Root({
   attachments: Annotation(),
   /** Earlier messages of the conversation (excludes the current prompt), digested by the memory step. */
   messages: Annotation(),
+  /** Full preceding assistant text when the user explicitly requests a verbatim document copy. */
+  verbatimSource: Annotation(),
   instructions: Annotation(),
   conversationId: Annotation(),
   userId: Annotation(),

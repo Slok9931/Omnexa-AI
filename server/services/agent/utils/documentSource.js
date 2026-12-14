@@ -26,16 +26,18 @@ const sectionLines = (sections = [], depth = 2) =>
 
 export const pdfSource = (data = {}) =>
   truncate(
-    [
-      data.title ? `# ${data.title}` : '',
-      data.subtitle ?? '',
-      data.summary
-        ? `Summary: ${Array.isArray(data.summary) ? data.summary.join(' ') : data.summary}`
-        : '',
-      ...sectionLines(data.sections),
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
+    data.verbatim && typeof data.content === 'string'
+      ? data.content
+      : [
+          data.title ? `# ${data.title}` : '',
+          data.subtitle ?? '',
+          data.summary
+            ? `Summary: ${Array.isArray(data.summary) ? data.summary.join(' ') : data.summary}`
+            : '',
+          ...sectionLines(data.sections),
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
     MAX_SOURCE_CHARS,
   );
 

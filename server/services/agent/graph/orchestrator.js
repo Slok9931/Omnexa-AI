@@ -52,7 +52,7 @@ export const routeStep = (state, config) => {
   const { signal } = getRuntime(config);
   const step = currentStep(state);
   if (!step || state.halted || signal?.aborted) return 'finalize';
-  return RESEARCH_AGENTS.has(step.agent) ? 'research' : step.agent;
+  return RESEARCH_AGENTS.has(step.agent) && !state.verbatimSource ? 'research' : step.agent;
 };
 
 /** Moves to the next step. Per-step leftovers are cleared so they cannot leak into it. */

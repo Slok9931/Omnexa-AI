@@ -9,6 +9,8 @@ import { createCollector, runWithUsage } from '../utils/usage.js';
 // Enough that the memory step can fold older turns into a summary instead of losing them.
 const HISTORY_FETCH_LIMIT = 80;
 const FALLBACK_TITLE_CHARS = 40;
+const VERBATIM_DOCUMENT_REQUEST =
+  /\b(?:verbatim|word[- ]for[- ]word|exact(?:ly)? the same text|same text without (?:losing|omitting|changing)|without (?:losing|omitting|leaving out|changing) (?:anything|the text|a word)|preserve (?:the )?(?:exact|full|entire|original) text)\b/i;
 
 /**
  * One conversation turn, split in two so the HTTP layer can still answer with
@@ -86,6 +88,9 @@ export const createTurnService = ({
       prompt,
       attachments: turnAttachments,
       history,
+      verbatimSource: VERBATIM_DOCUMENT_REQUEST.test(prompt)
+        ? [...history].reverse().find((message) => message.role === 'assistant')?.content ?? null
+        : null,
       hasDocuments,
       regenerate: Boolean(regenerate),
       isFirstTurn: stored.length === 0 && !regenerate,
@@ -133,6 +138,7 @@ export const createTurnService = ({
             prompt: composePrompt(turn.prompt, turn.attachments),
             attachments: turn.attachments,
             messages: turn.history,
+            verbatimSource: turn.verbatimSource,
             conversationId: turn.conversationId,
             userId: turn.userId,
             hasDocuments: turn.hasDocuments,

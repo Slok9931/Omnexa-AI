@@ -112,6 +112,30 @@ const parseDocumentResponse = async ({ model, content, signal, logger }) => {
 export const pdfAgent = async (state, config) => {
   const { emit, signal, logger } = getRuntime(config);
   emit('status', { message: 'Writing your document…' });
+
+  if (typeof state.verbatimSource === 'string' && state.verbatimSource.trim()) {
+    const source = state.verbatimSource;
+    const title = /^\s*#\s+([^\r\n]+)/m.exec(source)?.[1]?.trim() || 'Document';
+    const data = {
+      title,
+      content: source,
+      numberSections: false,
+      toc: false,
+      endMark: false,
+      verbatim: true,
+    };
+    emit('status', { message: 'Typesetting the original text…' });
+    const pdfBuffer = await generatePDF(data);
+    const url = await uploadBuffer(pdfBuffer, { resourceType: 'raw', extension: 'pdf' });
+    return {
+      aiResponse: `Your PDF "${title}" is ready with the original text preserved.`,
+      images: [],
+      artifacts: [
+        { id: Date.now(), type: 'PDF', title, format: 'pdf', url, source: pdfSource(data) },
+      ],
+    };
+  }
+
   const model = await getModel('pdf');
   const inventory = buildInventory(collectWork(state));
   const res = await model.invoke(
