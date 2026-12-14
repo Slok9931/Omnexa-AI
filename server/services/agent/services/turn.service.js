@@ -89,7 +89,7 @@ export const createTurnService = ({
       attachments: turnAttachments,
       history,
       verbatimSource: VERBATIM_DOCUMENT_REQUEST.test(prompt)
-        ? [...history].reverse().find((message) => message.role === 'assistant')?.content ?? null
+        ? ([...history].reverse().find((message) => message.role === 'assistant')?.content ?? null)
         : null,
       hasDocuments,
       regenerate: Boolean(regenerate),
