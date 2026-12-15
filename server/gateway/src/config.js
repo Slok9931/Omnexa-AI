@@ -16,6 +16,9 @@ export const loadConfig = (source = process.env) =>
       AGENT_RATE_LIMIT_WINDOW_SECONDS: positiveInt(600),
       AUTH_RATE_LIMIT_MAX: positiveInt(20),
       AUTH_RATE_LIMIT_WINDOW_SECONDS: positiveInt(300),
+      // "Test my API key" makes a real call to a third-party provider, so it is throttled per user.
+      LLM_TEST_RATE_LIMIT_MAX: positiveInt(10),
+      LLM_TEST_RATE_LIMIT_WINDOW_SECONDS: positiveInt(600),
     },
     { service: 'gateway', source },
   );

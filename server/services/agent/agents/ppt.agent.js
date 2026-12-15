@@ -71,7 +71,7 @@ The generator adds the cover slide, the closing "Thank You" slide, slide numbers
 export const pptAgent = async (state, config) => {
   const { emit, signal, logger } = getRuntime(config);
   emit('status', { message: 'Designing your slides…' });
-  const model = await getModel('ppt');
+  const model = await getModel('ppt', config);
   const inventory = buildInventory(collectWork(state));
   const response = await model.invoke(
     `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}

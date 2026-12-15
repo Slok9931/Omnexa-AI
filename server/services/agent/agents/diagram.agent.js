@@ -34,7 +34,7 @@ You are Omnexa AI's diagram agent. You turn the user's request into one clear Me
 export const diagramAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
   emit('status', { message: 'Drawing your diagram…' });
-  const llm = await getModel('diagram');
+  const llm = await getModel('diagram', config);
   const messages = [
     new SystemMessage(
       `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}${researchBlock(state)}${contextBlocks(state)}`,
