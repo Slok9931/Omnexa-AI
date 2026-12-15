@@ -33,7 +33,7 @@ export const decideRoute = async ({ prompt, agent, hasDocuments, history }) => {
     via = 'rules';
   } else {
     try {
-      const llm = await getModel('router');
+      const llm = await getModel('router', config);
       const response = await llm.invoke(
         buildRoutingPrompt({ query: prompt.slice(0, 2000), hasDocuments, history, hits }),
       );

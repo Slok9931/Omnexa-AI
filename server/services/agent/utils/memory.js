@@ -65,7 +65,7 @@ const fallbackSummary = (older) =>
     )
     .join('\n');
 
-const summarise = async ({ conversationId, older }) => {
+const summarise = async ({ conversationId, older, config }) => {
   const upToId = String(older.at(-1)?._id ?? older.length);
   const cached = cache.get(conversationId);
   if (cached?.upToId === upToId) return cached.summary;
@@ -77,7 +77,7 @@ const summarise = async ({ conversationId, older }) => {
 
   let summary;
   try {
-    const llm = await getModel('router');
+    const llm = await getModel('router', config);
     const response = await llm.invoke(SUMMARY_PROMPT({ previous, newer }));
     summary = truncate(contentToText(response.content).trim(), SUMMARY_MAX_CHARS);
   } catch {
@@ -92,13 +92,13 @@ const summarise = async ({ conversationId, older }) => {
  * Returns the history an agent should read: digested messages, with older ones
  * replaced by a pinned summary once the conversation is long.
  */
-export const buildMemory = async ({ messages = [], conversationId } = {}) => {
+export const buildMemory = async ({ messages = [], conversationId, config } = {}) => {
   const digested = messages.map((message) => ({ ...message, content: messageText(message) }));
   if (digested.length <= SUMMARIZE_ABOVE) return digested;
 
   const older = digested.slice(0, -KEEP_RECENT);
   const recent = digested.slice(-KEEP_RECENT);
-  const summary = await summarise({ conversationId, older });
+  const summary = await summarise({ conversationId, older, config });
   if (!summary) return recent;
 
   return [
