@@ -10,7 +10,6 @@ import { pushToast, setSidebarOpen } from "../redux/uiSlice";
 import { setSelectedConversation } from "../redux/conversationSlice";
 import { AGENTS } from "../utils/agents";
 import { ATTACHMENT_ACCEPT, isPdfFile, readAttachment, validateFiles } from "../utils/attachments";
-import { describeActiveModel } from "../utils/llmProviders";
 
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_TEXTAREA_PX = 200;
@@ -23,7 +22,6 @@ function ChatInput() {
   const { items: documents } = useSelector((state) => state.document);
   const { stream } = useSelector((state) => state.message);
   const { defaultAgent } = useSelector((state) => state.user.preferences);
-  const llmSettings = useSelector((state) => state.llm);
 
   const [value, setValue] = useState("");
   const [files, setFiles] = useState([]);
@@ -37,8 +35,6 @@ function ChatInput() {
         ? "rag"
         : defaultAgent;
   const setSelectedAgent = (agent) => setOverride({ agent, basedOn: defaultAgent });
-  // When the user chose their own model for this agent, say so: it is billed to their key.
-  const ownModel = describeActiveModel(llmSettings, selectedAgent);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -155,12 +151,6 @@ function ChatInput() {
             </button>
           ))}
         </div>
-
-        {ownModel && (
-          <p className="px-1 text-[11px] text-slate-500">
-            Answering with <span className="font-medium text-slate-300">{ownModel.model}</span> using your {ownModel.provider} key.
-          </p>
-        )}
 
         <DocumentChips />
 

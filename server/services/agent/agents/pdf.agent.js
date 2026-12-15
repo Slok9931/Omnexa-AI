@@ -136,7 +136,7 @@ export const pdfAgent = async (state, config) => {
     };
   }
 
-  const model = await getModel('pdf', config);
+  const model = await getModel('pdf');
   const inventory = buildInventory(collectWork(state));
   const res = await model.invoke(
     `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}

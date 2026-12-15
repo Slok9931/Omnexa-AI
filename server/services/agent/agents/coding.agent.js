@@ -5,15 +5,15 @@ import { contextBlocks } from '../utils/collaboration.js';
 import { collectWork } from '../utils/work.js';
 import { historyAsText } from '../utils/prompt.js';
 import { logBranchFailure } from '../utils/failure.js';
-import { contentToText, extractJson, truncate } from '../utils/text.js';
+import { extractJson, truncate } from '../utils/text.js';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { getRuntime } from './runtime.js';
 import { streamAnswer } from './streaming.js';
 
 export const codingAgent = async (state, config) => {
   const { emit, signal, logger } = getRuntime(config);
-  const intentLLM = await getModel('intent', config);
-  const codeLLM = await getModel('coding', config);
+  const intentLLM = await getModel('intent');
+  const codeLLM = await getModel('coding');
   const intentRes =
     await intentLLM.invoke(`You are an intent classifier. Reply with exactly one label from this list and nothing else:
         - PROJECT_GENERATION: the user wants a runnable multi-file web project they can preview (HTML/CSS/JS, React, Next.js, Vue)
@@ -29,8 +29,7 @@ export const codingAgent = async (state, config) => {
         - CODE_MAINTENANCE
         Choose PROJECT_GENERATION only when the deliverable is a web UI or a multi-file project. A single function, script or file, or a project in a non-web language, is CODE_GENERATION.
         ${state.messages?.length ? `Recent conversation (for context only):\n${historyAsText(state.messages, 2)}\n\n` : ''}User request: ${state.rawPrompt}`);
-  // contentToText, not String(): Claude and Gemini can answer with content blocks.
-  const label = contentToText(intentRes.content)
+  const label = String(intentRes.content)
     .toUpperCase()
     .match(/PROJECT_GENERATION|CODE_[A-Z_]+/);
   const intent = label?.[0] ?? '';

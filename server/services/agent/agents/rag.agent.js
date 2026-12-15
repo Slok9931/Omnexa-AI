@@ -36,10 +36,10 @@ const excerptBlock = (excerpts) =>
  * written. Rewrites them into a standalone query using recent history. Falls
  * back to the original question if the model fails or answers oddly.
  */
-export const condenseQuestion = async ({ question, history, config }) => {
+export const condenseQuestion = async ({ question, history }) => {
   if (!history?.length) return question;
   try {
-    const llm = await getModel('router', config);
+    const llm = await getModel('router');
     const transcript = history
       .slice(-4)
       .map((message) => `${message.role}: ${truncate(message.content ?? '', 500)}`)
@@ -82,7 +82,6 @@ export const ragAgent = async (state, config) => {
   const searchQuery = await condenseQuestion({
     question: state.rawPrompt,
     history: state.messages,
-    config,
   });
   const excerpts = await retrieveExcerpts({
     store: documents.store(),
@@ -103,7 +102,7 @@ export const ragAgent = async (state, config) => {
   }));
   emit('sources', { sources });
 
-  const llm = await getModel('rag', config);
+  const llm = await getModel('rag');
   const messages = [
     new SystemMessage(
       `${SYSTEM_PROMPT}${customInstructionsBlock(state.instructions)}\n\n# Excerpts\n\n${excerptBlock(excerpts)}`,

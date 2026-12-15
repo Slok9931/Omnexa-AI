@@ -49,8 +49,6 @@ services:
       <<: *common-env
       PORT: 8001
       MONGODB_URI: mongodb://mongo:27017/omnexa-auth
-      # Seals users' own API keys at rest (leave empty to disable bring-your-own-key)
-      KEY_ENCRYPTION_SECRET: ${KEY_ENCRYPTION_SECRET:-}
     volumes:
       - ./server/services/auth/serviceAccountKey.json:/app/services/auth/serviceAccountKey.json:ro
 

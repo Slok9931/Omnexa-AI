@@ -2,7 +2,6 @@ import { getRuntime } from '../agents/runtime.js';
 import { AGENT_LABELS } from '../utils/collaboration.js';
 import { FAILURE_REPLY, logBranchFailure } from '../utils/failure.js';
 import { buildMemory } from '../utils/memory.js';
-import { classifyProviderError } from '../utils/providerErrors.js';
 import { composePrompt } from '../utils/prompt.js';
 import { formatResearch, RESEARCH_AGENTS } from '../utils/research.js';
 
@@ -19,12 +18,8 @@ const isMulti = (state) => (state.plan?.length ?? 0) > 1;
 const currentStep = (state) => state.plan?.[state.stepIndex];
 
 /** Replaces the stored history with a digested one (artifacts described, old turns summarised). */
-export const memory = async (state, config) => ({
-  messages: await buildMemory({
-    messages: state.messages,
-    conversationId: state.conversationId,
-    config,
-  }),
+export const memory = async (state) => ({
+  messages: await buildMemory({ messages: state.messages, conversationId: state.conversationId }),
 });
 
 /** Picks the current step. In a team plan, gives the agent its own task and reports progress. */
@@ -110,11 +105,7 @@ export const asStep = (id, node) => async (state, config) => {
     const label = AGENT_LABELS[step?.agent ?? id] ?? id;
     // The branch's own reason is for the server log; the user gets plain words.
     logBranchFailure(error, { logger, agent: step?.agent ?? id, step: 'multi' });
-    // A problem with the user's own key or model is theirs to fix, so say so plainly.
-    const providerProblem = classifyProviderError(error, config?.configurable?.llm);
-    const text =
-      providerProblem?.message ??
-      `I could not finish the ${label} step. Please try again, or ask in a different way.`;
+    const text = `I could not finish the ${label} step. Please try again, or ask in a different way.`;
     emit('token', { text: `${text}\n\n` });
     return {
       halted: true,

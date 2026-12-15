@@ -41,11 +41,6 @@ export const createApp = ({ config, redis, logger }) => {
   app.use(healthRouter('gateway', { redis: () => redis.ping() }));
   app.get('/', (_req, res) => res.json({ message: 'Hello from the Gateway!' }));
 
-  // The auth service's /internal routes hand decrypted API keys to the agent. The
-  // public /auth proxy would forward them with the internal key attached, so they
-  // are walled off here; services reach them directly, never through the gateway.
-  app.use('/auth/internal', (_req, res) => res.sendStatus(404));
-
   // Public: sign-in / sign-out, throttled per IP against brute force.
   app.use(
     '/auth',
@@ -63,11 +58,6 @@ export const createApp = ({ config, redis, logger }) => {
     const { userId, ...profile } = req.user;
     res.json({ _id: userId, ...profile });
   });
-  app.use(
-    '/preferences/llm/test',
-    protect,
-    limit('llm-test', config.LLM_TEST_RATE_LIMIT_MAX ?? 10, config.LLM_TEST_RATE_LIMIT_WINDOW_SECONDS ?? 600, (req) => req.user.userId),
-  );
   app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences'));
   app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL));
   // Developer page: only allow-listed emails, and not subject to the chat request limiter.

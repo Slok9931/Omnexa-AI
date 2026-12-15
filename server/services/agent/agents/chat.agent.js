@@ -89,7 +89,7 @@ ${GUIDELINES}${customInstructionsBlock(instructions)}${searchBlock(searchResults
 
 export const chatAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
-  const llm = await getModel('chat', config);
+  const llm = await getModel('chat');
   const messages = [
     new SystemMessage(
       buildSystemPrompt({ instructions: state.instructions, searchResults: state.searchResults }) +

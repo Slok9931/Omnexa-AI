@@ -4,7 +4,7 @@ import { getModel } from '../config/llmModels.js';
 import { contextBlocks } from '../utils/collaboration.js';
 import { generateImageBuffer } from '../utils/imageGen.js';
 import { historyAsText } from '../utils/prompt.js';
-import { contentToText, truncate } from '../utils/text.js';
+import { truncate } from '../utils/text.js';
 
 const SYSTEM_PROMPT = `# Role
 
@@ -58,7 +58,7 @@ export const imageAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
   emit('status', { message: 'Generating your image…' });
 
-  const model = await getModel('image', config);
+  const model = await getModel('image');
   const res = await model.invoke(
     `${SYSTEM_PROMPT}${contextBlocks(state, { code: false })}${
       state.messages?.length
@@ -67,7 +67,7 @@ export const imageAgent = async (state, config) => {
     }\n\n# User request\n\n${state.rawPrompt}`,
     { signal },
   );
-  const imagePrompt = contentToText(res.content).trim().slice(0, MAX_PROMPT_CHARS);
+  const imagePrompt = String(res.content).trim().slice(0, MAX_PROMPT_CHARS);
 
   const imageBuffer = await generateImageBuffer(imagePrompt, { signal });
 

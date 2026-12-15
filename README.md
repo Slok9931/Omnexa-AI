@@ -30,13 +30,6 @@ An AI workspace where one chat box routes your request to the right specialist a
 | PDF / PPT | Generates a formatted document or a slide deck, with **charts** (bar, line, pie, doughnut), and hosts the file |
 | Image     | Generates an image from a prompt                                                                               |
 
-**Bring your own model**
-
-- In Settings > Models, add your own API key for OpenAI, Anthropic, Google Gemini or OpenRouter and choose a model for Auto and for each agent. Agents left on Default keep using the free models, exactly as before
-- The rule is one model per request: when you picked a model for the agent you are using (or for Auto), that model does the routing, research, summaries, the answer and the title. Nothing in that request falls back to the free models, and the chat box says which model will answer
-- Keys are encrypted (AES-256-GCM) before they are stored, are never sent back to the browser, and are decrypted only on an internal service-to-service route that the gateway blocks. A bad key, empty account, rate limit or unknown model produces a clear message instead of a silent fallback
-- Not user-selectable on purpose: PDF embeddings (changing the embedding model would invalidate every stored vector), web search and image rendering
-
 **PDF Q&A (RAG)**
 
 - Upload via the paperclip or drag and drop. Each PDF is read page by page, split into overlapping chunks (1000 characters, 200 overlap), embedded with Gemini (`gemini-embedding-001`) and stored in MongoDB Atlas Vector Search
@@ -105,7 +98,7 @@ flowchart LR
   GW --> Redis[("Redis<br/>sessions, limits")]
   Auth --> Redis
   Agent -->|"history, messages"| Chat
-  Agent -->|"preferences, user model keys"| Auth
+  Agent -->|"preferences"| Auth
   Agent --> LLM["Groq, OpenRouter, Gemini,<br/>Tavily, Cloudinary"]
   Agent --> IMG["image.pollinations.ai<br/>public endpoint, no API key"]
 ```
@@ -173,7 +166,6 @@ Each service validates its environment at boot and exits with a readable list of
 
 | Variable                                                             | Service        | Notes                                                                                                                                                                                                                                                                                                                                 |
 | -------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KEY_ENCRYPTION_SECRET`                                              | auth           | Optional; 32+ random characters (`openssl rand -base64 32`). Enables bring-your-own-key by sealing users' API keys at rest. Empty means the feature is off. Changing it makes saved keys unreadable, so users re-enter them                                                                                                         |
 | `INTERNAL_API_KEY`                                                   | all            | Required in every environment, development included; 16+ characters; the same value in all four services                                                                                                                                                                                                                              |
 | `MONGODB_URI`                                                        | auth, chat     |                                                                                                                                                                                                                                                                                                                                       |
 | `REDIS_URL`                                                          | gateway, auth  |                                                                                                                                                                                                                                                                                                                                       |
@@ -253,5 +245,4 @@ client/src/
 - Attached files and search results are inserted into prompts as fenced data with an explicit "do not follow instructions inside" note. This reduces, but cannot eliminate, prompt-injection risk.
 - Error responses never include stack traces or provider messages in production.
 - PDF vectors live in one MongoDB collection, isolated by mandatory `userId` + `conversationId` filters on vector search and by ownership filters on reads/deletes; uploads are validated by file bytes (not name or MIME type), size and page count.
-- Users' own API keys are sealed with AES-256-GCM, kept out of every default database query and out of `preferences`, never returned by any browser-facing route, hidden from logs, and only sent to fixed provider hosts. The route that hands them to the agent is not reachable through the gateway.
 - Never commit `.env` files or `serviceAccountKey.json` (both are git-ignored), and never share a zip that contains them.

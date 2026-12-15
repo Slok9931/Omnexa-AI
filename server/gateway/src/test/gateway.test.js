@@ -34,10 +34,6 @@ before(async () => {
     });
   stub.all('/echo', echo);
   stub.all('/preferences', echo);
-  stub.all('/preferences/llm', echo);
-  stub.all('/preferences/llm/test', echo);
-  // If the gateway ever lets a request through to here, decrypted keys would leak.
-  stub.all(/^\/internal(\/|$)/i, (req, res) => res.json({ leaked: true, url: req.url }));
   stub.get('/dev/summary', (_req, res) => res.json({ ok: true }));
   stub.post('/upload', (req, res) => {
     const parts = [];
@@ -73,8 +69,6 @@ before(async () => {
     AGENT_RATE_LIMIT_WINDOW_SECONDS: 60,
     AUTH_RATE_LIMIT_MAX: 100,
     AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
-    LLM_TEST_RATE_LIMIT_MAX: 2,
-    LLM_TEST_RATE_LIMIT_WINDOW_SECONDS: 60,
   };
   gatewayServer = createApp({ config, redis, logger: silent }).listen(0);
   await new Promise((resolve) => gatewayServer.once('listening', resolve));
