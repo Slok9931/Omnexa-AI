@@ -66,12 +66,7 @@ export const createApp = ({ config, redis, logger }) => {
   app.use(
     '/preferences/llm/test',
     protect,
-    limit(
-      'llm-test',
-      config.LLM_TEST_RATE_LIMIT_MAX ?? 10,
-      config.LLM_TEST_RATE_LIMIT_WINDOW_SECONDS ?? 600,
-      (req) => req.user.userId,
-    ),
+    limit('llm-test', config.LLM_TEST_RATE_LIMIT_MAX ?? 10, config.LLM_TEST_RATE_LIMIT_WINDOW_SECONDS ?? 600, (req) => req.user.userId),
   );
   app.use('/preferences', protect, proxyTo(config.AUTH_SERVICE_URL, '/preferences'));
   app.use('/chat', protect, proxyTo(config.CHAT_SERVICE_URL));
