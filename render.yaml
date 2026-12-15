@@ -49,6 +49,11 @@ services:
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
 
+      # Seals users' own API keys (Settings > Models) at rest. Generated once by Render.
+      # If it is ever changed, saved keys become unreadable and users re-enter them.
+      - key: KEY_ENCRYPTION_SECRET
+        generateValue: true
+
       # MongoDB RAG configuration
       - key: MONGODB_DATABASE
         value: omnexa-rag
