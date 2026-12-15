@@ -73,10 +73,39 @@ const isOpenAIReasoningModel = (model) => /^(o\d|gpt-5)/i.test(model);
 const wantsLowTemperature = (role) => BACKGROUND_ROLES.has(role) || role === 'coding';
 
 const PROVIDERS = {
-  openai: ({ model, apiKey, role }) => new ChatOpenAI({ model, apiKey, maxRetries: 2, callbacks, ...(wantsLowTemperature(role) && !isOpenAIReasoningModel(model) && { temperature: 0 }) }),
-  anthropic: ({ model, apiKey, role }) => new ChatAnthropic({ model, apiKey, maxRetries: 2, maxTokens: BACKGROUND_ROLES.has(role) ? BACKGROUND_MAX_TOKENS : ANSWER_MAX_TOKENS, callbacks, ...(wantsLowTemperature(role) && { temperature: 0 }) }),
-  google: ({ model, apiKey, role }) => new ChatGoogleGenerativeAI({ model, apiKey, maxRetries: 2, callbacks, ...(wantsLowTemperature(role) && { temperature: 0 }) }),
-  openrouter: ({ model, apiKey, role }) => new ChatOpenRouter({ model, apiKey, maxTokens: BACKGROUND_ROLES.has(role) ? BACKGROUND_MAX_TOKENS : ANSWER_MAX_TOKENS, callbacks, ...(wantsLowTemperature(role) && { temperature: 0 }) }),
+  openai: ({ model, apiKey, role }) =>
+    new ChatOpenAI({
+      model,
+      apiKey,
+      maxRetries: 2,
+      callbacks,
+      ...(wantsLowTemperature(role) && !isOpenAIReasoningModel(model) && { temperature: 0 }),
+    }),
+  anthropic: ({ model, apiKey, role }) =>
+    new ChatAnthropic({
+      model,
+      apiKey,
+      maxRetries: 2,
+      maxTokens: BACKGROUND_ROLES.has(role) ? BACKGROUND_MAX_TOKENS : ANSWER_MAX_TOKENS,
+      callbacks,
+      ...(wantsLowTemperature(role) && { temperature: 0 }),
+    }),
+  google: ({ model, apiKey, role }) =>
+    new ChatGoogleGenerativeAI({
+      model,
+      apiKey,
+      maxRetries: 2,
+      callbacks,
+      ...(wantsLowTemperature(role) && { temperature: 0 }),
+    }),
+  openrouter: ({ model, apiKey, role }) =>
+    new ChatOpenRouter({
+      model,
+      apiKey,
+      maxTokens: BACKGROUND_ROLES.has(role) ? BACKGROUND_MAX_TOKENS : ANSWER_MAX_TOKENS,
+      callbacks,
+      ...(wantsLowTemperature(role) && { temperature: 0 }),
+    }),
 };
 
 let userModelFactory = null;
@@ -84,7 +113,10 @@ let userModelFactory = null;
 export const buildUserModel = (llm, role) => {
   if (userModelFactory) return userModelFactory(llm, role);
   const build = PROVIDERS[llm.provider];
-  if (!build) throw new AppError(422, 'That model provider is not supported.', { code: 'PROVIDER_UNSUPPORTED' });
+  if (!build)
+    throw new AppError(422, 'That model provider is not supported.', {
+      code: 'PROVIDER_UNSUPPORTED',
+    });
   return build({ model: llm.model, apiKey: llm.apiKey, role });
 };
 
@@ -92,7 +124,12 @@ export const selectUserLlm = (settings, slot) => {
   const choice = settings?.models?.[slot];
   if (!choice) return null;
   const apiKey = settings.keys?.[choice.provider];
-  if (!apiKey) throw new AppError(422, `Add your ${PROVIDER_LABELS[choice.provider] ?? choice.provider} API key in Settings > Models to use ${choice.model}.`, { code: 'PROVIDER_KEY_MISSING' });
+  if (!apiKey)
+    throw new AppError(
+      422,
+      `Add your ${PROVIDER_LABELS[choice.provider] ?? choice.provider} API key in Settings > Models to use ${choice.model}.`,
+      { code: 'PROVIDER_KEY_MISSING' },
+    );
   const llm = { provider: choice.provider, model: choice.model };
   Object.defineProperty(llm, 'apiKey', { value: apiKey, enumerable: false });
   return Object.freeze(llm);

@@ -37,7 +37,10 @@ export const createTurnService = ({
       settings = await authClient.getLlmSettings(userId);
     } catch (error) {
       logger?.warn({ err: error }, 'could not load the user model settings');
-      throw new AppError(503, 'Could not load your model settings. Please try again.', { code: 'LLM_SETTINGS_UNAVAILABLE', cause: error });
+      throw new AppError(503, 'Could not load your model settings. Please try again.', {
+        code: 'LLM_SETTINGS_UNAVAILABLE',
+        cause: error,
+      });
     }
     return selectUserLlm(settings, slot);
   };
@@ -167,7 +170,10 @@ export const createTurnService = ({
           // The signal is passed via `configurable` only. Handing it to LangGraph
           // itself would abort the whole run and discard the partial answer;
           // nodes observe it and return what they have so far instead.
-          { configurable: { emit: timedEmit, signal, documents, logger, llm: turn.llm }, recursionLimit: 60 },
+          {
+            configurable: { emit: timedEmit, signal, documents, logger, llm: turn.llm },
+            recursionLimit: 60,
+          },
         ),
       );
     } catch (error) {
