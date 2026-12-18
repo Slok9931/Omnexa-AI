@@ -6,6 +6,8 @@ import { getPreferences } from "./features/preferences";
 import { setUnauthorizedHandler } from "./utils/axios";
 import { clearUser, setPreferences, setUser } from "./redux/userSlice";
 import { pushToast } from "./redux/uiSlice";
+import { getLlmSettings } from "./features/llmSettings";
+import { setLlmSettings } from "./redux/llmSlice";
 
 const DEFAULT_PAGE_TITLE = "Omnexa AI: one chat box, every specialist agent";
 
@@ -39,6 +41,11 @@ function App() {
       .then((preferences) => dispatch(setPreferences(preferences)))
       .catch(() => {
         /* defaults are fine; preferences are optional */
+      });
+    getLlmSettings()
+      .then((settings) => dispatch(setLlmSettings(settings)))
+      .catch(() => {
+        /* without them the free models simply stay in use */
       });
   }, [userId, dispatch]);
 

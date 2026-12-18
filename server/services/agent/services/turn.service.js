@@ -1,5 +1,6 @@
-import { badRequest, tooManyRequests } from '../../../shared/errors.js';
-import { getModel } from '../config/llmModels.js';
+import { AppError, badRequest, tooManyRequests } from '../../../shared/errors.js';
+import { getModel, selectUserLlm } from '../config/llmModels.js';
+import { classifyProviderError } from '../utils/providerErrors.js';
 import { FAILURE_REPLY } from '../utils/failure.js';
 import { composePrompt } from '../utils/prompt.js';
 import { contentToText, truncate } from '../utils/text.js';
@@ -29,6 +30,18 @@ export const createTurnService = ({
   judge,
   logger,
 }) => {
+  const loadUserLlm = async (userId, slot) => {
+    if (!authClient.getLlmSettings) return null;
+    let settings;
+    try {
+      settings = await authClient.getLlmSettings(userId);
+    } catch (error) {
+      logger?.warn({ err: error }, 'could not load the user model settings');
+      throw new AppError(503, 'Could not load your model settings. Please try again.', { code: 'LLM_SETTINGS_UNAVAILABLE', cause: error });
+    }
+    return selectUserLlm(settings, slot);
+  };
+
   const prepare = async ({ userId, body }) => {
     // Cost control: refuse before anything is saved, so a blocked message leaves no trace.
     const allowance = usage ? await usage.check(userId) : { limited: false };
@@ -45,6 +58,10 @@ export const createTurnService = ({
       limit: HISTORY_FETCH_LIMIT,
       includeAttachmentContent: true,
     });
+
+    // The user's own model for this turn, if they chose one for this agent. Resolved
+    // before anything is saved or deleted, so a missing key fails the turn cleanly.
+    const llm = await loadUserLlm(userId, agent ?? 'auto');
 
     let history = stored;
     let prompt = body.prompt?.trim();
@@ -96,6 +113,7 @@ export const createTurnService = ({
       isFirstTurn: stored.length === 0 && !regenerate,
       instructions: preferences.customInstructions ?? '',
       webContext: preferences.webContext !== false,
+      llm,
     };
   };
 
@@ -149,7 +167,7 @@ export const createTurnService = ({
           // The signal is passed via `configurable` only. Handing it to LangGraph
           // itself would abort the whole run and discard the partial answer;
           // nodes observe it and return what they have so far instead.
-          { configurable: { emit: timedEmit, signal, documents, logger }, recursionLimit: 60 },
+          { configurable: { emit: timedEmit, signal, documents, logger, llm: turn.llm }, recursionLimit: 60 },
         ),
       );
     } catch (error) {
@@ -157,7 +175,7 @@ export const createTurnService = ({
       await usage?.record(turn.userId, { agent: turn.agent, ...collector });
       await note({ aborted: Boolean(signal?.aborted), error: !signal?.aborted });
       if (signal?.aborted) return { aborted: true };
-      throw error;
+      throw classifyProviderError(error, turn.llm) ?? error;
     }
     await usage?.record(turn.userId, { agent: result?.agent, ...collector, turn: true });
 
@@ -206,10 +224,11 @@ export const createTurnService = ({
   };
 
   /** A short title for the first exchange. Never throws: a title is cosmetic. */
-  const generateTitle = async ({ userId, conversationId, prompt }) => {
+  const generateTitle = async (turn) => {
+    const { userId, conversationId, prompt } = turn;
     let title = truncate(prompt.replace(/\s+/g, ' ').trim(), FALLBACK_TITLE_CHARS);
     try {
-      const llm = await getModel('title');
+      const llm = await getModel('title', { configurable: { llm: turn.llm } });
       const collector = createCollector();
       const response = await runWithUsage(collector, () =>
         llm.invoke(

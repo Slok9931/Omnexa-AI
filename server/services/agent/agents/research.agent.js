@@ -36,7 +36,7 @@ export const researchAgent = async (state, config) => {
 
   let plan;
   try {
-    const llm = await getModel('router');
+    const llm = await getModel('router', config);
     const response = await llm.invoke(
       buildPlannerPrompt({ agent: state.agent, prompt: state.rawPrompt, history: state.messages }),
       { signal },
