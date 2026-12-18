@@ -156,11 +156,7 @@ function ChatInput() {
           ))}
         </div>
 
-        {ownModel && (
-          <p className="px-1 text-[11px] text-slate-500">
-            Answering with <span className="font-medium text-slate-300">{ownModel.model}</span> using your {ownModel.provider} key.
-          </p>
-        )}
+        {ownModel && <p className="px-1 text-[11px] text-slate-500">{ownModel}</p>}
 
         <DocumentChips />
 

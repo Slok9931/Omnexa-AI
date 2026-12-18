@@ -1,11 +1,25 @@
 import { AppError, notFound } from '../../../../shared/errors.js';
-import { LLM_PROVIDERS, PROVIDER_LABELS } from '../../../../shared/llm.js';
+import {
+  LLM_PROVIDERS,
+  MUST_BE_NATIVE,
+  NATIVE_FILE_PROVIDERS,
+  PROVIDER_LABELS,
+  supportsNativeFile,
+} from '../../../../shared/llm.js';
 import { keyHint } from '../llmVault.js';
 
 const disabled = () =>
   new AppError(503, 'Using your own API keys is not enabled on this server.', {
     code: 'LLM_SETTINGS_DISABLED',
   });
+
+const cannotMakeFiles = (slot, provider) =>
+  new AppError(
+    422,
+    `${PROVIDER_LABELS[provider]} cannot create ${slot === 'image' ? 'images' : 'files'}. ` +
+      `For the ${slot} agent choose ${NATIVE_FILE_PROVIDERS[slot].map((p) => PROVIDER_LABELS[p]).join(', ')}.`,
+    { code: 'LLM_PROVIDER_CANNOT_CREATE' },
+  );
 
 const keyRequired = (provider) =>
   new AppError(422, `Add your ${PROVIDER_LABELS[provider]} API key first.`, {
@@ -80,7 +94,9 @@ export const createLlmController = ({ User, vault, checkKey, logger }) => {
       for (const [slot, choice] of Object.entries(modelChanges)) {
         if (choice === null) delete models[slot];
         else if (!keys[choice.provider]) throw keyRequired(choice.provider);
-        else models[slot] = choice;
+        else if (MUST_BE_NATIVE.has(slot) && !supportsNativeFile(slot, choice.provider)) {
+          throw cannotMakeFiles(slot, choice.provider);
+        } else models[slot] = choice;
       }
       for (const [slot, choice] of Object.entries(models)) {
         if (!keys[choice?.provider]) delete models[slot];
@@ -119,8 +135,8 @@ export const createLlmController = ({ User, vault, checkKey, logger }) => {
           );
         }
       }
-      const { models } = await checkKey(provider, key);
-      return res.json({ ok: true, provider, models });
+      const { models, imageModels = [] } = await checkKey(provider, key);
+      return res.json({ ok: true, provider, models, imageModels });
     },
 
     /** Service-to-service only: the decrypted settings the agent needs to run a turn. */
@@ -128,7 +144,9 @@ export const createLlmController = ({ User, vault, checkKey, logger }) => {
       if (!vault) return res.json({ keys: {}, models: {} });
       const stored = await load(req.userId);
       const { readable } = unseal(stored.keys);
-      return res.json({ keys: readable, models: pickModels(stored.models, readable) });
+      // Choices whose key can no longer be read are still sent, without a key: the agent then
+      // tells the user to re-enter it, instead of quietly running their request on a free model.
+      return res.json({ keys: readable, models: pickModels(stored.models, stored.keys) });
     },
   };
 };

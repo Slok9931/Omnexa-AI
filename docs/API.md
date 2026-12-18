@@ -14,8 +14,8 @@ Common codes: `VALIDATION_FAILED` (400), `UNAUTHORIZED` (401), `RATE_LIMITED` (4
 | GET | `/me` | | `{ _id, name, email, avatar }` |
 | GET | `/preferences` | | `{ customInstructions, defaultAgent }` |
 | GET | `/preferences/llm` | | `{ enabled, keys: { <provider>: { connected, hint } }, models: { <slot>: { provider, model } } }`. Never contains a key. `enabled: false` when the server has no `KEY_ENCRYPTION_SECRET` |
-| PUT | `/preferences/llm` | `{ keys?: { openai\|anthropic\|google\|openrouter: string\|null }, models?: { auto\|chat\|...: { provider, model }\|null } }` | `null` removes a key or clears a slot. A model needs a key for its provider (422 `LLM_KEY_REQUIRED`); removing a key drops the models that used it |
-| POST | `/preferences/llm/test` | `{ provider, apiKey? }` (omit `apiKey` to test the saved key) | `{ ok, provider, models: string[] }`; 422 `PROVIDER_KEY_INVALID`, 502 `PROVIDER_UNAVAILABLE`. Rate limited per user |
+| PUT | `/preferences/llm` | `{ keys?: { openai\|anthropic\|google\|openrouter: string\|null }, models?: { auto\|chat\|...: { provider, model }\|null } }` | `null` removes a key or clears a slot. A model needs a key for its provider (422 `LLM_KEY_REQUIRED`); the `image` slot only accepts providers that can draw (422 `LLM_PROVIDER_CANNOT_CREATE`); removing a key drops the models that used it |
+| POST | `/preferences/llm/test` | `{ provider, apiKey? }` (omit `apiKey` to test the saved key) | `{ ok, provider, models: string[], imageModels: string[] }`; 422 `PROVIDER_KEY_INVALID`, 502 `PROVIDER_UNAVAILABLE`. Rate limited per user |
 | PUT | `/preferences` | any of `customInstructions` (≤1500 chars), `defaultAgent`, `webContext` (boolean) | `defaultAgent` ∈ `auto, chat, search, coding, diagram, rag, pdf, ppt, image`; `webContext` (default `true`) allows web research before PDFs, decks, diagrams and code |
 
 ## Chat

@@ -1,6 +1,7 @@
 import { getRuntime } from './runtime.js';
 import { uploadBuffer } from '../config/cloudinary.js';
-import { getModel } from '../config/llmModels.js';
+import { getModel, nativeChoice } from '../config/llmModels.js';
+import { nativeImageAgent } from './native.agent.js';
 import { contextBlocks } from '../utils/collaboration.js';
 import { generateImageBuffer } from '../utils/imageGen.js';
 import { historyAsText } from '../utils/prompt.js';
@@ -56,6 +57,10 @@ const MAX_PROMPT_CHARS = 900;
 
 export const imageAgent = async (state, config) => {
   const { emit, signal } = getRuntime(config);
+  // The user chose an image model for this agent: it draws the picture itself.
+  const own = nativeChoice(config, 'image');
+  if (own) return nativeImageAgent({ state, config, choice: own });
+
   emit('status', { message: 'Generating your image…' });
 
   const model = await getModel('image', config);

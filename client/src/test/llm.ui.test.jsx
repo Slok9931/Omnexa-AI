@@ -16,6 +16,13 @@ const render = (ui, settings) => {
 
 const connected = (hint) => ({ connected: true, hint });
 
+/** The provider dropdown's trigger button for an agent (options only render while it is open). */
+const providerButton = (html, label) => {
+  const tag = html.match(new RegExp(`<button[^>]*aria-label="${label} model provider"[^>]*>`))?.[0];
+  const text = tag ? html.split(tag)[1].split("</button>")[0] : "";
+  return { exists: Boolean(tag), disabled: /\sdisabled(=|\s|>)/.test(tag ?? ""), text: text.replace(/<[^>]+>/g, "") };
+};
+
 describe("Models settings screen", () => {
   it("shows a loading state until the server has answered", () => {
     expect(render(<ModelsSettings />)).toContain("Loading");
@@ -41,18 +48,28 @@ describe("Models settings screen", () => {
   it("offers a model row for Auto and every agent, defaulting to the free models", () => {
     const html = render(<ModelsSettings />, { enabled: true, keys: { openai: connected("…9876") }, models: {} });
     for (const label of ["Auto", "Chat", "Coding", "Search", "Diagram", "PDF Q&amp;A", "PDF", "PPT", "Image"]) {
-      expect(html).toContain(`aria-label="${label} provider"`);
+      const button = providerButton(html, label);
+      expect(button.exists, label).toBe(true);
+      expect(button.text, label).toBe("Default (free)");
+      expect(button.disabled, label).toBe(false);
     }
-    expect(html).toContain("Default (free)");
   });
 
-  it("only offers providers that are connected, and tells the user to connect one first", () => {
-    const none = render(<ModelsSettings />, { enabled: true, keys: {}, models: {} });
-    expect(none).toContain("Connect a provider above");
-    const some = render(<ModelsSettings />, { enabled: true, keys: { anthropic: connected("…4321") }, models: {} });
-    const chatSelect = some.split('aria-label="Chat provider"')[1].split("</select>")[0];
-    expect(chatSelect).toContain("Anthropic");
-    expect(chatSelect).not.toContain("OpenAI");
+  it("with no provider connected, no agent can pick one and the user is told to connect first", () => {
+    const html = render(<ModelsSettings />, { enabled: true, keys: {}, models: {} });
+    expect(html).toContain("Connect a provider above");
+    for (const label of ["Auto", "Chat", "PDF", "Image"]) expect(providerButton(html, label).disabled, label).toBe(true);
+  });
+
+  it("shows the provider each agent is set to", () => {
+    const html = render(<ModelsSettings />, {
+      enabled: true,
+      keys: { anthropic: connected("…4321"), openai: connected("…9876") },
+      models: { chat: { provider: "anthropic", model: "claude-sonnet-5-5" }, coding: { provider: "openai", model: "gpt-5.5" } },
+    });
+    expect(providerButton(html, "Chat").text).toBe("Anthropic");
+    expect(providerButton(html, "Coding").text).toBe("OpenAI");
+    expect(providerButton(html, "PDF").text).toBe("Default (free)");
   });
 
   it("shows a saved choice with its model", () => {
@@ -69,11 +86,38 @@ describe("Models settings screen", () => {
     expect(html).toContain("enter it again");
   });
 
-  it("states that one model handles the whole request and what stays on the server", () => {
+  it("explains how Auto, single agents and file agents behave", () => {
     const html = render(<ModelsSettings />, { enabled: true, keys: {}, models: {} });
-    expect(html).toMatch(/whole<\/em>\s*request/);
-    expect(html).toContain("web search");
+    expect(html).toMatch(/whole<\/em>\s*task/);
+    expect(html).toContain("plans the request and decides which agents work on it");
+    expect(html).toContain("uses the Auto model inside Auto");
+    expect(html).toContain("creates the file itself");
+    expect(html).toContain("Web search results");
     expect(html).toContain("billed to your own account");
+  });
+
+  it("cannot pick a provider for the Image agent when none of the connected ones can draw", () => {
+    const html = render(<ModelsSettings />, { enabled: true, keys: { anthropic: connected("…4321") }, models: {} });
+    expect(providerButton(html, "Image").disabled).toBe(true);
+    expect(providerButton(html, "PDF").disabled, "Anthropic can still build PDFs").toBe(false);
+    const withOpenAI = render(<ModelsSettings />, { enabled: true, keys: { anthropic: connected("…4321"), openai: connected("…9876") }, models: {} });
+    expect(providerButton(withOpenAI, "Image").disabled).toBe(false);
+  });
+
+  it("says what a chosen model will do for that agent", () => {
+    const html = render(<ModelsSettings />, {
+      enabled: true,
+      keys: { anthropic: connected("…4321"), google: connected("…1111") },
+      models: { pdf: { provider: "anthropic", model: "claude-sonnet-5-5" }, ppt: { provider: "google", model: "gemini-x" }, auto: { provider: "anthropic", model: "claude-sonnet-5-5" } },
+    });
+    expect(html).toContain("Anthropic creates the PDF file itself.");
+    expect(html).toContain("Google Gemini can&#x27;t build files itself");
+    expect(html).toContain("plans the request and decides which agents");
+  });
+
+  it("tells a user who only has Anthropic that the Image agent needs another provider", () => {
+    const html = render(<ModelsSettings />, { enabled: true, keys: { anthropic: connected("…4321") }, models: {} });
+    expect(html).toContain("Connect OpenAI, Google Gemini or OpenRouter to pick an image model.");
   });
 });
 

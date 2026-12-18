@@ -89,6 +89,23 @@ export class UsageCallback extends BaseCallbackHandler {
 
 export const usageCallback = new UsageCallback();
 
+/**
+ * Counts tokens for a call that does not go through a LangChain model, such as a provider building a
+ * file in its own sandbox. Adds to whichever turn is running, like the callback does.
+ */
+export const addUsage = ({ input = 0, output = 0, model = 'unknown' } = {}) => {
+  const collector = scope.getStore();
+  if (!collector) return;
+  const used = { input: toCount(input), output: toCount(output) };
+  collector.calls += 1;
+  collector.input += used.input;
+  collector.output += used.output;
+  const perModel = (collector.models[String(model)] ??= { input: 0, output: 0, calls: 0 });
+  perModel.input += used.input;
+  perModel.output += used.output;
+  perModel.calls += 1;
+};
+
 const dayOf = (date) => date.toISOString().slice(0, 10);
 const nextMidnight = (date) => new Date(Math.floor(date.getTime() / DAY_MS + 1) * DAY_MS);
 

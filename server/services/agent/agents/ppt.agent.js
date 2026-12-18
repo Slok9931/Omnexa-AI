@@ -1,5 +1,6 @@
 import { uploadBuffer } from '../config/cloudinary.js';
-import { getModel } from '../config/llmModels.js';
+import { getModel, nativeChoice } from '../config/llmModels.js';
+import { nativeDocumentAgent } from './native.agent.js';
 import { generatePPT } from '../utils/generatePPT.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withSlideSources } from '../utils/research.js';
@@ -70,6 +71,10 @@ The generator adds the cover slide, the closing "Thank You" slide, slide numbers
 
 export const pptAgent = async (state, config) => {
   const { emit, signal, logger } = getRuntime(config);
+  // The user chose a model for this agent that can create the presentation itself: it does.
+  const own = nativeChoice(config, 'ppt');
+  if (own) return nativeDocumentAgent({ kind: 'ppt', state, config, choice: own });
+
   emit('status', { message: 'Designing your slides…' });
   const model = await getModel('ppt', config);
   const inventory = buildInventory(collectWork(state));

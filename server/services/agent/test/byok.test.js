@@ -13,19 +13,23 @@ import { createApp } from '../app.js';
 import { graph } from '../graph/graph.js';
 import { createTurnService } from '../services/turn.service.js';
 import {
+  choiceFor,
   clearModelCache,
   clearModelOverrides,
   freeModelsBuilt,
   getModel,
+  nativeChoice,
   overrideModel,
+  ownChoice,
   selectUserLlm,
   setUserModelFactory,
+  withAgent,
 } from '../config/llmModels.js';
 import { classifyProviderError } from '../utils/providerErrors.js';
 import { setSearchTool } from '../config/tavily.js';
 import { clearMemoryCache } from '../utils/memory.js';
 import { AppError } from '../../../shared/errors.js';
-import { AGENT_CHOICES } from '../../../shared/agents.js';
+import { AGENT_CHOICES, AGENT_IDS } from '../../../shared/agents.js';
 import { createFakeChatClient, createFakeModel, parseSSE, CONVO } from './helpers.js';
 
 /**
@@ -65,55 +69,143 @@ after(() => {
   setSearchTool(null);
 });
 
-const settings = (models, keys = { anthropic: SECRET, openai: 'sk-openai-123456789' }) => ({
+const settings = (
+  models,
+  keys = { anthropic: SECRET, openai: 'sk-openai-123456789', google: 'AIza-google-123456789' },
+) => ({
   keys,
   models,
 });
 
 // ---------------------------------------------------------------------------
-// selectUserLlm
+// selectUserLlm: who works on a turn, and with which model
 // ---------------------------------------------------------------------------
 
-test('an empty slot means the free models run', () => {
+const GOOGLE = { provider: 'google', model: 'gemini-test' };
+
+test('with no model chosen the free models run, in Auto and for a specific agent', () => {
   assert.equal(selectUserLlm(settings({}), 'auto'), null);
+  assert.equal(selectUserLlm(settings({}), 'chat'), null);
   assert.equal(selectUserLlm(undefined, 'chat'), null);
-  assert.equal(selectUserLlm({}, 'chat'), null);
+  assert.equal(selectUserLlm({}, 'auto'), null);
 });
 
-test('the slot is the agent the user picked: another slot never applies', () => {
-  const s = settings({ auto: ANTHROPIC });
-  assert.equal(selectUserLlm(s, 'chat'), null, 'an Auto choice does not leak into Chat');
-  assert.equal(selectUserLlm(s, 'coding'), null);
-  assert.equal(selectUserLlm(s, 'auto').model, 'claude-sonnet-5-5');
+test('a specific agent: its own model does everything, and no other slot applies', () => {
+  const plan = selectUserLlm(settings({ auto: OPENAI, coding: ANTHROPIC, chat: GOOGLE }), 'coding');
+  assert.equal(plan.mode, 'coding');
+  assert.equal(plan.lead.model, 'claude-sonnet-5-5');
+  assert.deepEqual(Object.keys(plan.agents), ['coding']);
+  assert.equal(choiceFor(plan, undefined).model, 'claude-sonnet-5-5', 'memory, title, summaries');
+  assert.equal(choiceFor(plan, 'coding').model, 'claude-sonnet-5-5');
+  assert.equal(
+    selectUserLlm(settings({ auto: ANTHROPIC }), 'chat'),
+    null,
+    'Auto does not leak into Chat',
+  );
 });
 
-test('every agent choice can have its own slot', () => {
-  for (const slot of AGENT_CHOICES) {
-    const llm = selectUserLlm(settings({ [slot]: OPENAI }), slot);
-    assert.equal(llm.provider, 'openai', slot);
+test('Auto: the Auto model leads, and each agent keeps the model chosen for it', () => {
+  const plan = selectUserLlm(settings({ auto: ANTHROPIC, chat: OPENAI, pdf: GOOGLE }), 'auto');
+  assert.equal(plan.mode, 'auto');
+  assert.equal(plan.lead.provider, 'anthropic');
+  assert.deepEqual(Object.keys(plan.agents).sort(), ['chat', 'pdf']);
+
+  assert.equal(
+    choiceFor(plan, undefined).provider,
+    'anthropic',
+    'planning and context: the Auto model',
+  );
+  assert.equal(choiceFor(plan, 'chat').provider, 'openai');
+  assert.equal(choiceFor(plan, 'pdf').provider, 'google');
+  assert.equal(
+    choiceFor(plan, 'coding').provider,
+    'anthropic',
+    'an agent left on Default inherits the Auto model',
+  );
+  assert.equal(ownChoice(plan, 'chat').provider, 'openai');
+  assert.equal(ownChoice(plan, 'coding'), null, 'inheriting is not owning');
+});
+
+test('Auto without an Auto model: planning is free, but agents with their own model still use it', () => {
+  const plan = selectUserLlm(settings({ coding: ANTHROPIC }), 'auto');
+  assert.equal(plan.lead, null);
+  assert.equal(choiceFor(plan, undefined), null);
+  assert.equal(choiceFor(plan, 'chat'), null);
+  assert.equal(choiceFor(plan, 'coding').provider, 'anthropic');
+});
+
+test('every agent can have its own slot in Auto', () => {
+  const all = Object.fromEntries(AGENT_CHOICES.map((slot) => [slot, OPENAI]));
+  const plan = selectUserLlm(settings(all), 'auto');
+  assert.deepEqual(Object.keys(plan.agents).sort(), AGENT_IDS.slice().sort());
+});
+
+test('the keys travel with the choices but are invisible to logging, JSON and spreads', () => {
+  const plan = selectUserLlm(settings({ auto: ANTHROPIC, chat: OPENAI }), 'auto');
+  assert.equal(plan.lead.apiKey, SECRET, 'the model builder can read it');
+  assert.equal(plan.agents.chat.apiKey, 'sk-openai-123456789');
+  for (const text of [
+    JSON.stringify(plan),
+    JSON.stringify({ ...plan.lead }),
+    JSON.stringify({ configurable: { llm: plan } }),
+  ]) {
+    assert.ok(!text.includes(SECRET) && !text.includes('sk-openai-123456789'));
   }
-});
-
-test('the key travels with the choice but is invisible to logging, JSON and spreads', () => {
-  const llm = selectUserLlm(settings({ auto: ANTHROPIC }), 'auto');
-  assert.equal(llm.apiKey, SECRET, 'the model builder can read it');
-  assert.ok(!JSON.stringify(llm).includes(SECRET));
-  assert.ok(!JSON.stringify({ ...llm }).includes(SECRET));
-  assert.ok(!Object.keys(llm).includes('apiKey'));
-  assert.ok(!String(JSON.stringify({ configurable: { llm } })).includes(SECRET));
-  assert.ok(Object.isFrozen(llm));
+  assert.ok(!Object.keys(plan.lead).includes('apiKey'));
+  assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.lead) && Object.isFrozen(plan.agents));
 });
 
 test('a chosen model whose provider key is missing is an error, never a silent free-model fallback', () => {
-  const s = settings({ auto: ANTHROPIC }, { openai: 'sk-openai-123456789' });
+  const noKey = settings({ auto: ANTHROPIC }, { openai: 'sk-openai-123456789' });
   assert.throws(
-    () => selectUserLlm(s, 'auto'),
+    () => selectUserLlm(noKey, 'auto'),
     (error) =>
       error instanceof AppError &&
       error.status === 422 &&
       error.code === 'PROVIDER_KEY_MISSING' &&
       /Anthropic/.test(error.message),
   );
+  // ...including a model chosen for one agent, even though that agent may not run.
+  assert.throws(
+    () => selectUserLlm(settings({ pdf: ANTHROPIC }, { openai: 'sk-openai-123456789' }), 'auto'),
+    (error) => error.code === 'PROVIDER_KEY_MISSING',
+  );
+});
+
+test('withAgent marks which agent is working without touching the rest of the config', () => {
+  const base = { configurable: { emit: 1, llm: 'x' }, other: 2 };
+  const scoped = withAgent(base, 'pdf');
+  assert.equal(scoped.configurable.agent, 'pdf');
+  assert.equal(scoped.configurable.emit, 1);
+  assert.equal(scoped.other, 2);
+  assert.equal(base.configurable.agent, undefined, 'the original is untouched');
+  assert.equal(withAgent(undefined, 'chat').configurable.agent, 'chat');
+});
+
+test('a file agent makes its file itself only when the user chose a capable model for it', () => {
+  const cfg = (models, mode = 'auto') => ({
+    configurable: { llm: selectUserLlm(settings(models), mode) },
+  });
+  // PDF and PPT: Anthropic and OpenAI build the file; Google would only write the content.
+  assert.equal(nativeChoice(cfg({ pdf: ANTHROPIC }), 'pdf').provider, 'anthropic');
+  assert.equal(nativeChoice(cfg({ ppt: OPENAI }), 'ppt').provider, 'openai');
+  assert.equal(nativeChoice(cfg({ pdf: GOOGLE }), 'pdf'), null, 'Google writes, Omnexa typesets');
+  // Inheriting the Auto model is not choosing a model for the agent.
+  assert.equal(nativeChoice(cfg({ auto: ANTHROPIC }), 'pdf'), null);
+  assert.equal(nativeChoice(cfg({ auto: OPENAI, chat: OPENAI }), 'image'), null);
+  assert.equal(nativeChoice({}, 'pdf'), null);
+  // Image: an image model draws it.
+  assert.equal(
+    nativeChoice(cfg({ image: { provider: 'openai', model: 'img-x' } }), 'image').model,
+    'img-x',
+  );
+  // ...and a provider with no image model is refused, rather than a free service drawing instead.
+  assert.throws(
+    () => nativeChoice(cfg({ image: ANTHROPIC }), 'image'),
+    (error) => error.status === 422 && error.code === 'PROVIDER_CANNOT_CREATE',
+  );
+  // A specific agent turn counts as the user's own choice for that agent.
+  assert.equal(nativeChoice(cfg({ pdf: ANTHROPIC }, 'pdf'), 'pdf').provider, 'anthropic');
 });
 
 // ---------------------------------------------------------------------------
@@ -133,13 +225,14 @@ const ROLES = [
   'title',
 ];
 
-const withUser = (choice, key = 'sk-test-1234567890') => ({
+const withUser = (choice, key = 'sk-test-1234567890', agent) => ({
   configurable: {
+    agent,
     llm: selectUserLlm({ keys: { [choice.provider]: key }, models: { auto: choice } }, 'auto'),
   },
 });
 
-test('with a user model, every role resolves to that provider and model, and no free model is built', async () => {
+test('every role resolves to the lead model for each provider, and no free model is built', async () => {
   const cases = [
     [{ provider: 'openai', model: 'gpt-4o' }, ChatOpenAI],
     [{ provider: 'anthropic', model: 'claude-sonnet-5-5' }, ChatAnthropic],
@@ -154,6 +247,39 @@ test('with a user model, every role resolves to that provider and model, and no 
     }
   }
   assert.deepEqual(freeModelsBuilt(), [], 'the free models were never consulted');
+});
+
+test('inside Auto each agent step uses its own model, while orchestration uses the Auto model', async () => {
+  const plan = selectUserLlm(settings({ auto: ANTHROPIC, coding: OPENAI, pdf: GOOGLE }), 'auto');
+  const at = (agent) => ({ configurable: { llm: plan, agent } });
+
+  assert.ok((await getModel('router', at(undefined))) instanceof ChatAnthropic, 'planner');
+  assert.ok((await getModel('title', at(undefined))) instanceof ChatAnthropic, 'title');
+  // Everything an agent does, helper calls included, follows that agent.
+  for (const role of ['coding', 'intent', 'router']) {
+    assert.ok((await getModel(role, at('coding'))) instanceof ChatOpenAI, `coding/${role}`);
+  }
+  for (const role of ['pdf', 'router']) {
+    assert.ok((await getModel(role, at('pdf'))) instanceof ChatGoogleGenerativeAI, `pdf/${role}`);
+  }
+  assert.ok(
+    (await getModel('chat', at('chat'))) instanceof ChatAnthropic,
+    'inherits the Auto model',
+  );
+  assert.deepEqual(freeModelsBuilt(), []);
+});
+
+test('in Auto with no Auto model, an agent without its own model uses the free models as before', async () => {
+  process.env.GROQ_API_KEY = 'gsk-test';
+  const plan = selectUserLlm(settings({ coding: ANTHROPIC }), 'auto');
+  assert.ok(
+    (await getModel('chat', { configurable: { llm: plan, agent: 'chat' } })) instanceof ChatGroq,
+  );
+  assert.ok((await getModel('router', { configurable: { llm: plan } })) instanceof ChatGroq);
+  assert.ok(
+    (await getModel('coding', { configurable: { llm: plan, agent: 'coding' } })) instanceof
+      ChatAnthropic,
+  );
 });
 
 test('user models are built per call and never cached', async () => {
@@ -200,7 +326,8 @@ test('test overrides still win over everything', async () => {
 });
 
 test('an unknown provider cannot be used to reach an arbitrary endpoint', async () => {
-  const llm = Object.freeze({ provider: 'evil', model: 'x' });
+  const evil = Object.freeze({ provider: 'evil', model: 'x' });
+  const llm = Object.freeze({ mode: 'auto', lead: evil, agents: Object.freeze({}) });
   await assert.rejects(
     () => getModel('chat', { configurable: { llm } }),
     (error) => error.code === 'PROVIDER_UNSUPPORTED',

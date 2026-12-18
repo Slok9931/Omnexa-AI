@@ -6,7 +6,7 @@ import { setLlmSettings } from "../redux/llmSlice";
 import { pushToast } from "../redux/uiSlice";
 import { AGENTS } from "../utils/agents";
 import { toApiError } from "../utils/apiError";
-import { PROVIDERS, buildModelChanges, draftFromSaved, modelSuggestions, reconcileDraft } from "../utils/llmProviders";
+import { PROVIDERS, buildModelChanges, describeSlotChoice, draftFromSaved, modelSuggestions, providersForSlot, reconcileDraft } from "../utils/llmProviders";
 
 const MIN_KEY_LENGTH = 8;
 const fieldClass = "rounded-lg border border-white/8 bg-white/3 px-3 py-2 text-sm text-slate-200 outline-none transition-colors placeholder:text-slate-600 focus:border-indigo-400/40";
@@ -155,8 +155,9 @@ function ProviderKeyCard({ provider, status, onSettings, onTested }) {
   const test = () =>
     run("test", async () => {
       const result = await testLlmKey(provider.id, typed || undefined);
-      onTested(provider.id, result.models);
-      setNote({ ok: true, text: result.models.length ? `Key works. ${result.models.length} models available.` : "Key works." });
+      onTested(provider.id, { models: result.models, imageModels: result.imageModels ?? [] });
+      const count = result.models.length + (result.imageModels?.length ?? 0);
+      setNote({ ok: true, text: count ? `Key works. ${count} models available.` : "Key works." });
     });
 
   return (
@@ -225,7 +226,7 @@ function ModelsEditor({ settings, onClose }) {
 
   const chooseProvider = (slot, providerId) => {
     const saved = settings.models[slot];
-    const model = !providerId ? "" : saved?.provider === providerId ? saved.model : (modelSuggestions(providerId, tested[providerId])[0] ?? "");
+    const model = !providerId ? "" : saved?.provider === providerId ? saved.model : (modelSuggestions(providerId, tested[providerId], slot)[0] ?? "");
     setRow(slot, { provider: providerId, model });
   };
 
@@ -250,7 +251,7 @@ function ModelsEditor({ settings, onClose }) {
 
   return (
     <>
-      <section className="mt-5">
+      <section className="mt-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
         <h3 className="text-sm font-medium text-slate-200">Your API keys</h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Keys are encrypted before they are stored and are never shown again. Calls made with them are billed to your own account.
@@ -271,8 +272,13 @@ function ModelsEditor({ settings, onClose }) {
       <section className="mt-6">
         <h3 className="text-sm font-medium text-slate-200">Model for each agent</h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
-          The model you pick handles the <em>whole</em> request for that agent: routing, research, summaries, the answer and the title. Agents left on
-          Default use Omnexa&apos;s free models. Auto applies when the Auto agent is selected.
+          Pick the agent you use in the chat box and the model you choose does that agent&apos;s <em>whole</em> task, from understanding the request to the
+          finished answer. <strong className="font-medium text-slate-400">Auto</strong> plans the request and decides which agents work on it, then each agent
+          runs on its own model; an agent left on Default uses the Auto model inside Auto. Agents on Default use Omnexa&apos;s free models when you pick them directly.
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          For <strong className="font-medium text-slate-400">PDF</strong>, <strong className="font-medium text-slate-400">PPT</strong> and{" "}
+          <strong className="font-medium text-slate-400">Image</strong> your model creates the file itself, so the result is the model&apos;s own work.
         </p>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Choose Test on a connected key to load its full model list, including larger models. You can also enter any model ID your provider allows.
@@ -281,17 +287,18 @@ function ModelsEditor({ settings, onClose }) {
         <ul className="mt-3 flex flex-col gap-2">
           {AGENTS.map((agent) => {
             const row = draft[agent.id];
-            const suggestions = row.provider ? modelSuggestions(row.provider, tested[row.provider]) : [];
+            const suggestions = row.provider ? modelSuggestions(row.provider, tested[row.provider], agent.id) : [];
+            const offered = providersForSlot(agent.id, connected);
             return (
-              <li key={agent.id} className="flex flex-col gap-2 rounded-xl border border-white/8 bg-white/3 p-3 sm:flex-row sm:items-center">
+              <li key={agent.id} className="flex flex-col gap-2 rounded-xl border border-white/8 bg-white/3 p-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <p className="flex w-28 shrink-0 items-center gap-1.5 text-sm text-slate-300">
                   <agent.icon size={14} aria-hidden="true" /> {agent.label}
                 </p>
                 <ProviderPicker
                   agent={agent.label}
                   value={row.provider}
-                  providers={connected}
-                  disabled={connected.length === 0}
+                  providers={offered}
+                  disabled={offered.length === 0}
                   onChange={(providerId) => chooseProvider(agent.id, providerId)}
                 />
                 {row.provider && (
@@ -302,12 +309,16 @@ function ModelsEditor({ settings, onClose }) {
                     onChange={(model) => setRow(agent.id, { ...row, model })}
                   />
                 )}
+                {row.provider && <p className="w-full text-[11px] leading-snug text-slate-500 sm:pl-30">{describeSlotChoice(agent.id, row.provider)}</p>}
+                {agent.id === "image" && connected.length > 0 && offered.length === 0 && (
+                  <p className="text-[11px] text-amber-400/90">Connect OpenAI, Google Gemini or OpenRouter to pick an image model.</p>
+                )}
               </li>
             );
           })}
         </ul>
         <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
-          PDF Q&amp;A embeddings, web search and image rendering always stay on Omnexa&apos;s services. For Image, your model only writes the picture prompt.
+          Web search results and PDF Q&amp;A embeddings always stay on Omnexa&apos;s services (they are not a chat model). Image in Auto uses Omnexa&apos;s image service unless you pick an image model for the Image agent.
         </p>
         <div className="mt-3 flex justify-end gap-2">
           <button type="button" onClick={onClose} className={`${smallButton} bg-white/8 px-4 py-2 text-sm text-slate-200 hover:bg-white/15`}>

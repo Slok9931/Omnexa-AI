@@ -12,6 +12,7 @@ import { diagramAgent } from '../agents/diagram.agent.js';
 import { ragAgent } from '../agents/rag.agent.js';
 import { researchAgent } from '../agents/research.agent.js';
 import { RESEARCH_AGENTS } from '../utils/research.js';
+import { withAgent } from '../config/llmModels.js';
 import { AGENT_IDS } from '../../../shared/agents.js';
 
 const nodes = {
@@ -39,7 +40,8 @@ export const buildGraph = () => {
     .addNode('memory', memory)
     .addNode('router', router)
     .addNode('dispatch', dispatch)
-    .addNode('research', researchAgent)
+    // The silent research before an agent is part of that agent's work: it uses that agent's model.
+    .addNode('research', (state, config) => researchAgent(state, withAgent(config, state.agent)))
     .addNode('advance', advance)
     .addNode('finalize', finalize);
   for (const id of AGENT_IDS) workflow.addNode(id, asStep(id, nodes[id]));

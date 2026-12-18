@@ -30,7 +30,7 @@ export const createTurnService = ({
   judge,
   logger,
 }) => {
-  const loadUserLlm = async (userId, slot) => {
+  const loadUserLlm = async (userId, mode) => {
     if (!authClient.getLlmSettings) return null;
     let settings;
     try {
@@ -42,7 +42,7 @@ export const createTurnService = ({
         cause: error,
       });
     }
-    return selectUserLlm(settings, slot);
+    return selectUserLlm(settings, mode);
   };
 
   const prepare = async ({ userId, body }) => {
@@ -181,7 +181,9 @@ export const createTurnService = ({
       await usage?.record(turn.userId, { agent: turn.agent, ...collector });
       await note({ aborted: Boolean(signal?.aborted), error: !signal?.aborted });
       if (signal?.aborted) return { aborted: true };
-      throw classifyProviderError(error, turn.llm) ?? error;
+      // A bad key / no quota / unknown model on the user's own account gets a clear, actionable message.
+      // Planning and conversation context run on the lead model; an agent's own failures were explained already.
+      throw classifyProviderError(error, turn.llm?.lead) ?? error;
     }
     await usage?.record(turn.userId, { agent: result?.agent, ...collector, turn: true });
 
