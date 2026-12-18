@@ -1,6 +1,7 @@
 import { uploadBuffer } from '../config/cloudinary.js';
-import { getModel } from '../config/llmModels.js';
+import { getModel, nativeChoice } from '../config/llmModels.js';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { nativeDocumentAgent } from './native.agent.js';
 import generatePDF from '../utils/generatePDF.js';
 import { customInstructionsBlock, historyAsText } from '../utils/prompt.js';
 import { researchBlock, withPdfSources } from '../utils/research.js';
@@ -135,6 +136,11 @@ export const pdfAgent = async (state, config) => {
       ],
     };
   }
+
+  // The user chose a model for this agent that can create the PDF itself: it does. (The verbatim
+  // path above comes first: text the user wants preserved exactly is typeset, never rewritten.)
+  const own = nativeChoice(config, 'pdf');
+  if (own) return nativeDocumentAgent({ kind: 'pdf', state, config, choice: own });
 
   const model = await getModel('pdf', config);
   const inventory = buildInventory(collectWork(state));

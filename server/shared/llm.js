@@ -27,3 +27,20 @@ export const PROVIDER_LABELS = {
 export const MODEL_ID_PATTERN = /^(?!.*(?:\.\.|\/\/|:\/))[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
 export const API_KEY_MIN_LENGTH = 8;
 export const API_KEY_MAX_LENGTH = 400;
+
+/**
+ * Which providers can make a file themselves, and for which agent.
+ *   image: the model draws the picture (an image model; Anthropic has none)
+ *   pdf/ppt: the model writes and runs code in the provider's sandbox and returns the file
+ * A provider that is not listed for pdf/ppt still works: its model writes the whole
+ * document and Omnexa only typesets it. For image there is no such fallback (it would
+ * mean a free image service drawing for a paying user), so those providers are refused.
+ */
+export const NATIVE_FILE_PROVIDERS = {
+  image: ['openai', 'google', 'openrouter'],
+  pdf: ['anthropic', 'openai'],
+  ppt: ['anthropic', 'openai'],
+};
+export const supportsNativeFile = (agent, provider) =>
+  Boolean(NATIVE_FILE_PROVIDERS[agent]?.includes(provider));
+export const MUST_BE_NATIVE = new Set(['image']);

@@ -546,8 +546,13 @@ test('a key sealed under an old secret is reported as unreadable and is not used
   const view = await as(app).get('/preferences/llm');
   assert.deepEqual(view.body.keys, { openai: { connected: false, unreadable: true } });
   assert.deepEqual(view.body.models, {});
+  // The agent still hears about the choice (without a key) so it can say "re-enter your key"
+  // instead of quietly running the request on a free model.
   const internal = await as(app).get('/internal/llm');
-  assert.deepEqual(internal.body, { keys: {}, models: {} });
+  assert.deepEqual(internal.body, {
+    keys: {},
+    models: { chat: { provider: 'openai', model: 'gpt-4o' } },
+  });
 });
 
 test('without KEY_ENCRYPTION_SECRET the feature reports itself off and changes nothing', async () => {
@@ -575,7 +580,12 @@ test('testing a key: a typed key is checked as given, and a saved one is checked
     .post('/preferences/llm/test')
     .send({ provider: 'openai', apiKey: ` ${OPENAI_KEY} ` });
   assert.equal(typed.status, 200);
-  assert.deepEqual(typed.body, { ok: true, provider: 'openai', models: ['m-1', 'm-2'] });
+  assert.deepEqual(typed.body, {
+    ok: true,
+    provider: 'openai',
+    models: ['m-1', 'm-2'],
+    imageModels: [],
+  });
   assert.deepEqual(checked.at(-1), { provider: 'openai', key: OPENAI_KEY }, 'trimmed');
 
   const none = await as(app).post('/preferences/llm/test').send({ provider: 'anthropic' });
@@ -628,4 +638,114 @@ test('an error response never echoes a submitted key', async () => {
     });
   assert.equal(res.status, 422);
   assert.ok(!JSON.stringify(res.body).includes(OPENAI_KEY));
+});
+
+test('the Image agent only accepts providers that can draw: a free image service must never stand in for a paid model', async () => {
+  const { app } = build();
+  await as(app)
+    .put('/preferences/llm')
+    .send({
+      keys: { anthropic: ANTHROPIC_KEY, openai: OPENAI_KEY, google: 'AIza-google-key-12345' },
+    });
+
+  const refused = await as(app)
+    .put('/preferences/llm')
+    .send({ models: { image: { provider: 'anthropic', model: 'claude-x' } } });
+  assert.equal(refused.status, 422);
+  assert.equal(refused.body.code, 'LLM_PROVIDER_CANNOT_CREATE');
+  assert.match(refused.body.message, /Anthropic cannot create images/);
+  assert.match(refused.body.message, /OpenAI/);
+
+  for (const provider of ['openai', 'google']) {
+    const ok = await as(app)
+      .put('/preferences/llm')
+      .send({ models: { image: { provider, model: 'some-image-model' } } });
+    assert.equal(ok.status, 200, provider);
+  }
+});
+
+test('PDF and PPT accept any provider: where the provider cannot build the file, its model still writes it', async () => {
+  const { app } = build();
+  await as(app)
+    .put('/preferences/llm')
+    .send({ keys: { google: 'AIza-google-key-12345', anthropic: ANTHROPIC_KEY } });
+  for (const slot of ['pdf', 'ppt']) {
+    for (const provider of ['google', 'anthropic']) {
+      const res = await as(app)
+        .put('/preferences/llm')
+        .send({ models: { [slot]: { provider, model: 'any-model' } } });
+      assert.equal(res.status, 200, `${slot}/${provider}`);
+    }
+  }
+});
+
+test('Auto and every other agent accept any provider', async () => {
+  const { app } = build();
+  await as(app)
+    .put('/preferences/llm')
+    .send({ keys: { anthropic: ANTHROPIC_KEY } });
+  for (const slot of LLM_SLOTS.filter((s) => s !== 'image')) {
+    const res = await as(app)
+      .put('/preferences/llm')
+      .send({ models: { [slot]: { provider: 'anthropic', model: 'claude-x' } } });
+    assert.equal(res.status, 200, slot);
+  }
+});
+
+test('key tests also list the image models an account can use', async () => {
+  const body = {
+    data: [
+      { id: 'gpt-5.5' },
+      { id: 'gpt-image-2.5' },
+      { id: 'chatgpt-image-latest' },
+      { id: 'text-embedding-3-large' },
+    ],
+  };
+  const openai = await checkProviderKey(
+    'openai',
+    'sk-test-12345678',
+    stubFetch(() => reply(200, body)),
+  );
+  assert.deepEqual(openai.models, ['gpt-5.5']);
+  assert.deepEqual(openai.imageModels, ['chatgpt-image-latest', 'gpt-image-2.5']);
+
+  const google = await checkProviderKey(
+    'google',
+    'AIza-test-12345',
+    stubFetch(() =>
+      reply(200, {
+        models: [
+          { name: 'models/gemini-chat', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-photo-image', supportedGenerationMethods: ['generateContent'] },
+        ],
+      }),
+    ),
+  );
+  assert.deepEqual(google.models, ['gemini-chat']);
+  assert.deepEqual(google.imageModels, ['gemini-photo-image']);
+
+  const router = await checkProviderKey(
+    'openrouter',
+    'sk-or-test-12345',
+    stubFetch((url) =>
+      url.endsWith('/auth/key')
+        ? reply(200, {})
+        : reply(200, {
+            data: [
+              { id: 'a/chat', architecture: { output_modalities: ['text'] } },
+              { id: 'b/image', architecture: { output_modalities: ['image'] } },
+              { id: 'c/both', architecture: { output_modalities: ['text', 'image'] } },
+            ],
+          }),
+    ),
+  );
+  assert.deepEqual(router.models, ['a/chat', 'c/both']);
+  assert.deepEqual(router.imageModels, ['b/image', 'c/both']);
+
+  const anthropic = await checkProviderKey(
+    'anthropic',
+    'sk-ant-12345678',
+    stubFetch(() => reply(200, { data: [{ id: 'claude-x' }] })),
+  );
+  assert.deepEqual(anthropic.imageModels, []);
 });

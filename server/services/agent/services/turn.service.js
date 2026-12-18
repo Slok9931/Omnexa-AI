@@ -30,16 +30,19 @@ export const createTurnService = ({
   judge,
   logger,
 }) => {
-  const loadUserLlm = async (userId, slot) => {
+  const loadUserLlm = async (userId, mode) => {
     if (!authClient.getLlmSettings) return null;
     let settings;
     try {
       settings = await authClient.getLlmSettings(userId);
     } catch (error) {
       logger?.warn({ err: error }, 'could not load the user model settings');
-      throw new AppError(503, 'Could not load your model settings. Please try again.', { code: 'LLM_SETTINGS_UNAVAILABLE', cause: error });
+      throw new AppError(503, 'Could not load your model settings. Please try again.', {
+        code: 'LLM_SETTINGS_UNAVAILABLE',
+        cause: error,
+      });
     }
-    return selectUserLlm(settings, slot);
+    return selectUserLlm(settings, mode);
   };
 
   const prepare = async ({ userId, body }) => {
@@ -167,7 +170,10 @@ export const createTurnService = ({
           // The signal is passed via `configurable` only. Handing it to LangGraph
           // itself would abort the whole run and discard the partial answer;
           // nodes observe it and return what they have so far instead.
-          { configurable: { emit: timedEmit, signal, documents, logger, llm: turn.llm }, recursionLimit: 60 },
+          {
+            configurable: { emit: timedEmit, signal, documents, logger, llm: turn.llm },
+            recursionLimit: 60,
+          },
         ),
       );
     } catch (error) {
@@ -175,7 +181,9 @@ export const createTurnService = ({
       await usage?.record(turn.userId, { agent: turn.agent, ...collector });
       await note({ aborted: Boolean(signal?.aborted), error: !signal?.aborted });
       if (signal?.aborted) return { aborted: true };
-      throw classifyProviderError(error, turn.llm) ?? error;
+      // A bad key / no quota / unknown model on the user's own account gets a clear, actionable message.
+      // Planning and conversation context run on the lead model; an agent's own failures were explained already.
+      throw classifyProviderError(error, turn.llm?.lead) ?? error;
     }
     await usage?.record(turn.userId, { agent: result?.agent, ...collector, turn: true });
 

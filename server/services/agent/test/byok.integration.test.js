@@ -79,11 +79,15 @@ test('a key saved in Settings reaches the agent decrypted, and selects the right
   const settings = await authClient.getLlmSettings('u1');
   assert.equal(settings.keys.anthropic, KEY);
 
-  const llm = selectUserLlm(settings, 'auto');
-  assert.equal(llm.provider, 'anthropic');
-  assert.equal(llm.model, 'claude-sonnet-5-5');
-  assert.equal(llm.apiKey, KEY);
-  assert.equal(selectUserLlm(settings, 'chat'), null, 'other agents stay on the free models');
+  const plan = selectUserLlm(settings, 'auto');
+  assert.equal(plan.lead.provider, 'anthropic');
+  assert.equal(plan.lead.model, 'claude-sonnet-5-5');
+  assert.equal(plan.lead.apiKey, KEY);
+  assert.equal(
+    selectUserLlm(settings, 'chat'),
+    null,
+    'a specific agent without its own model stays on the free models',
+  );
 });
 
 test("one user's keys are never handed over for another user", async () => {

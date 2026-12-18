@@ -4,10 +4,10 @@ import { setLlmSettings } from "../redux/llmSlice";
 import { clearUser } from "../redux/userSlice";
 import { AGENTS } from "../utils/agents";
 import {
-  MODEL_ID_PATTERN, PROVIDERS, buildModelChanges, describeActiveModel, draftFromSaved, getProvider, isValidModelId, modelSuggestions, reconcileDraft,
+  MODEL_ID_PATTERN, NATIVE_FILE_PROVIDERS, PROVIDERS, buildModelChanges, describeActiveModel, describeSlotChoice, draftFromSaved, getProvider, isValidModelId, modelSuggestions, providersForSlot, reconcileDraft, supportsNativeFile,
 } from "../utils/llmProviders";
 // The server is the source of truth for these; the client must not drift from it.
-import { LLM_PROVIDERS, LLM_SLOTS, MODEL_ID_PATTERN as SERVER_MODEL_ID_PATTERN } from "../../../server/shared/llm.js";
+import { LLM_PROVIDERS, LLM_SLOTS, MODEL_ID_PATTERN as SERVER_MODEL_ID_PATTERN, NATIVE_FILE_PROVIDERS as SERVER_NATIVE } from "../../../server/shared/llm.js";
 
 const ANTHROPIC = { provider: "anthropic", model: "claude-sonnet-5-5" };
 const OPENAI = { provider: "openai", model: "gpt-4o" };
@@ -25,6 +25,10 @@ describe("stays in step with the server", () => {
 
   it("validates model ids with the same rule as the server", () => {
     expect(MODEL_ID_PATTERN.source).toBe(SERVER_MODEL_ID_PATTERN.source);
+  });
+
+  it("knows which providers can create files exactly as the server does", () => {
+    expect(NATIVE_FILE_PROVIDERS).toEqual(SERVER_NATIVE);
   });
 });
 
@@ -78,20 +82,62 @@ describe("buildModelChanges", () => {
   });
 });
 
-describe("describeActiveModel", () => {
-  const settings = { enabled: true, keys: keys("anthropic", "openai"), models: { auto: ANTHROPIC, chat: OPENAI } };
+describe("describeActiveModel (the line under the chat box)", () => {
+  const settings = (models) => ({ enabled: true, keys: keys("anthropic", "openai", "google"), models });
 
-  it("follows the selected agent, the same rule the server uses", () => {
-    expect(describeActiveModel(settings, "auto")).toEqual({ provider: "Anthropic", model: "claude-sonnet-5-5" });
-    expect(describeActiveModel(settings, "chat")).toEqual({ provider: "OpenAI", model: "gpt-4o" });
-    expect(describeActiveModel(settings, "coding")).toBeNull();
+  it("a specific agent runs entirely on its own model, whatever Auto holds", () => {
+    const s = settings({ auto: ANTHROPIC, chat: OPENAI });
+    expect(describeActiveModel(s, "chat")).toBe("Using your gpt-4o (OpenAI) for this agent.");
+    expect(describeActiveModel(s, "coding")).toBeNull();
+  });
+
+  it("Auto with only an Auto model runs every step on it", () => {
+    expect(describeActiveModel(settings({ auto: ANTHROPIC }), "auto")).toBe("Auto runs every step on your claude-sonnet-5-5 (Anthropic).");
+  });
+
+  it("Auto with agent models says who plans and how many agents use their own model", () => {
+    const one = describeActiveModel(settings({ auto: ANTHROPIC, chat: OPENAI }), "auto");
+    expect(one).toBe("Auto is planned by your claude-sonnet-5-5 (Anthropic); 1 agent uses their own model.");
+    const two = describeActiveModel(settings({ auto: ANTHROPIC, chat: OPENAI, pdf: ANTHROPIC }), "auto");
+    expect(two).toContain("2 agents use their own model");
+  });
+
+  it("Auto without an Auto model plans with the free model but still honours agent models", () => {
+    expect(describeActiveModel(settings({ coding: ANTHROPIC }), "auto")).toBe("Auto plans with Omnexa's free model; 1 agent uses your own model.");
   });
 
   it("says nothing when the feature is off, not loaded, or the key is gone", () => {
-    expect(describeActiveModel({ ...settings, enabled: false }, "auto")).toBeNull();
+    expect(describeActiveModel({ ...settings({ auto: ANTHROPIC }), enabled: false }, "auto")).toBeNull();
     expect(describeActiveModel(undefined, "auto")).toBeNull();
-    expect(describeActiveModel({ ...settings, keys: {} }, "auto")).toBeNull();
-    expect(describeActiveModel({ ...settings, keys: { anthropic: { connected: false, unreadable: true } } }, "auto")).toBeNull();
+    expect(describeActiveModel(settings({}), "auto")).toBeNull();
+    expect(describeActiveModel({ ...settings({ auto: ANTHROPIC }), keys: {} }, "auto")).toBeNull();
+    expect(describeActiveModel({ ...settings({ auto: ANTHROPIC }), keys: { anthropic: { connected: false, unreadable: true } } }, "auto")).toBeNull();
+  });
+});
+
+describe("file-creating agents", () => {
+  it("only offers the Image agent providers that can draw", () => {
+    expect(providersForSlot("image").map((p) => p.id).sort()).toEqual(["google", "openai", "openrouter"]);
+    expect(providersForSlot("chat")).toHaveLength(4);
+    expect(providersForSlot("pdf")).toHaveLength(4);
+    expect(providersForSlot("image", PROVIDERS.filter((p) => p.id === "anthropic"))).toEqual([]);
+  });
+
+  it("knows who can build a PDF or presentation itself", () => {
+    expect(supportsNativeFile("pdf", "anthropic")).toBe(true);
+    expect(supportsNativeFile("ppt", "openai")).toBe(true);
+    expect(supportsNativeFile("pdf", "google")).toBe(false);
+    expect(supportsNativeFile("image", "anthropic")).toBe(false);
+    expect(supportsNativeFile("chat", "openai")).toBe(false);
+  });
+
+  it("tells the user what their choice will do", () => {
+    expect(describeSlotChoice("pdf", "anthropic")).toBe("Anthropic creates the PDF file itself.");
+    expect(describeSlotChoice("ppt", "openai")).toBe("OpenAI creates the presentation file itself.");
+    expect(describeSlotChoice("pdf", "google")).toContain("writes the whole PDF and Omnexa lays it out");
+    expect(describeSlotChoice("image", "google")).toContain("draws the image itself");
+    expect(describeSlotChoice("auto", "anthropic")).toContain("plans the request");
+    expect(describeSlotChoice("coding", "openai")).toBe("OpenAI does this agent's whole task.");
   });
 });
 
@@ -105,13 +151,20 @@ describe("editor helpers", () => {
   });
 
   it("suggests what the live test found first, then the built-ins, once each", () => {
-    const list = modelSuggestions("openai", ["gpt-4o", "o3-mini"]);
-    expect(list[0]).toBe("gpt-4o");
+    const list = modelSuggestions("openai", { models: ["gpt-5.5", "o3-mini"] });
+    expect(list[0]).toBe("gpt-5.5");
     expect(list).toContain("o3-mini");
-    expect(list).toContain("gpt-4o-mini");
     expect(new Set(list).size).toBe(list.length);
+    expect(modelSuggestions("openai", ["x-1"])).toContain("x-1");
     expect(modelSuggestions("nope")).toEqual([]);
     expect(getProvider("google").label).toBe("Google Gemini");
+  });
+
+  it("the Image agent is only offered image models the account really has", () => {
+    const tested = { models: ["gpt-5.5"], imageModels: ["gpt-image-2.5"] };
+    expect(modelSuggestions("openai", tested, "image")).toEqual(["gpt-image-2.5"]);
+    expect(modelSuggestions("openai", {}, "image")).toEqual([]);
+    expect(modelSuggestions("openai", tested, "chat")).toContain("gpt-5.5");
   });
 });
 

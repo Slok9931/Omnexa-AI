@@ -69,5 +69,12 @@ export const classifyProviderError = (error, llm) => {
       { code: 'PROVIDER_MODEL_NOT_FOUND', cause: error },
     );
   }
+  if (status === 400 || status === 422) {
+    return new AppError(
+      422,
+      `${label} refused the request for "${llm.model}". Check that this model suits what this agent does (for example creating images or files), or pick another in Settings > Models.`,
+      { code: 'PROVIDER_REQUEST_REJECTED', cause: error },
+    );
+  }
   return null;
 };

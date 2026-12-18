@@ -33,9 +33,11 @@ An AI workspace where one chat box routes your request to the right specialist a
 **Bring your own model**
 
 - In Settings > Models, add your own API key for OpenAI, Anthropic, Google Gemini or OpenRouter and choose a model for Auto and for each agent. Agents left on Default keep using the free models, exactly as before
-- The rule is one model per request: when you picked a model for the agent you are using (or for Auto), that model does the routing, research, summaries, the answer and the title. Nothing in that request falls back to the free models, and the chat box says which model will answer
-- Keys are encrypted (AES-256-GCM) before they are stored, are never sent back to the browser, and are decrypted only on an internal service-to-service route that the gateway blocks. A bad key, empty account, rate limit or unknown model produces a clear message instead of a silent fallback
-- Not user-selectable on purpose: PDF embeddings (changing the embedding model would invalidate every stored vector), web search and image rendering
+- **A specific agent** (picked in the chat box) runs entirely on its own model: understanding the request, research, summaries, the answer and the title. Nothing in that request falls back to the free models
+- **Auto** is planned by the Auto model (routing, conversation context, the title). Each step then runs on the model chosen for that agent; an agent left on Default inherits the Auto model. With no Auto model, planning uses the free model and agents that have their own model still use it
+- **PDF, PPT and Image create the file themselves.** Image: the chosen image model draws it (OpenAI, Google Gemini or OpenRouter; Anthropic has no image model and is refused for this agent). PDF and PPT: Anthropic (Skills + code execution) and OpenAI (code interpreter) build the file in their own sandbox and Omnexa uploads and shows it like any other. Google and OpenRouter cannot build files, so for those their model writes the whole document and Omnexa lays it out. In Auto, a file agent only creates the file itself when you chose a model for that agent; otherwise the usual Omnexa pipeline runs with the Auto model
+- The chat box says which model(s) will work on the request. Keys are encrypted (AES-256-GCM) before they are stored, are never sent back to the browser, and are decrypted only on an internal service-to-service route that the gateway blocks. A bad key, empty account, rate limit, unsuitable or unknown model produces a clear message instead of a silent fallback
+- Not a chat model, so not selectable: web search results (Tavily) and the PDF Q&A embeddings (changing the embedding model would invalidate every stored vector)
 
 **PDF Q&A (RAG)**
 
@@ -226,8 +228,8 @@ cd server && npm test && npm run lint && npm run format:check
 cd client && npm test && npm run lint && npm run build
 ```
 
-- **Server (186 tests, `node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts, token metering and the daily budget). Tests of generated files read the real PDF text and PPTX chart XML back. Document-store contracts cover the in-memory store and MongoDB adapter; live Atlas integration requires a configured Vector Search index.
-- **Client (27 tests, Vitest)**: SSE parser, API errors, grouping, attachment and PDF rules, Redux slices.
+- **Server (`node:test`)**: shared foundation, gateway (auth, spoofing, rate limits, SSE and multipart pass-through), auth flows, chat ownership/IDOR regressions, and the agent service end to end through the real LangGraph with fake models (routing, streaming, regenerate, attachments, abort, PDF Q&A, research, charts, token metering and the daily budget). Bring-your-own-key has its own suites: the encrypted key vault, provider checks, the settings API, the gateway wall around the internal route, the provider file-creation adapters (request shapes and abuse cases), and whole turns proving which model handled each step. Tests of generated files read the real PDF text and PPTX chart XML back. Document-store contracts cover the in-memory store and MongoDB adapter; live Atlas integration requires a configured Vector Search index.
+- **Client (Vitest)**: SSE parser, API errors, grouping, attachment and PDF rules, Redux slices, the Models settings logic and screen (rendered to HTML), and a check that the client's provider and agent lists match the server's.
 - CI runs both on every push (`.github/workflows/ci.yml`).
 
 ```

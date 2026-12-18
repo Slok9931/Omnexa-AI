@@ -29,6 +29,10 @@ const CHECKS = {
               !/embed|audio|tts|whisper|image|transcribe|realtime|moderation/.test(id),
           ),
       ),
+    imageModels: (body) =>
+      unique(
+        (body.data ?? []).map((m) => m.id).filter((id) => /^(gpt-image|chatgpt-image)/.test(id)),
+      ),
   },
   anthropic: {
     url: 'https://api.anthropic.com/v1/models?limit=100',
@@ -57,7 +61,14 @@ const CHECKS = {
         (body.models ?? [])
           .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
           .map((m) => String(m.name).replace(/^models\//, ''))
-          .filter((id) => id.startsWith('gemini')),
+          .filter((id) => id.startsWith('gemini') && !/image/.test(id)),
+      ),
+    imageModels: (body) =>
+      unique(
+        (body.models ?? [])
+          .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+          .map((m) => String(m.name).replace(/^models\//, ''))
+          .filter((id) => /image/.test(id)),
       ),
   },
   openrouter: {
@@ -65,7 +76,22 @@ const CHECKS = {
     url: 'https://openrouter.ai/api/v1/auth/key',
     headers: (key) => ({ Authorization: `Bearer ${key}` }),
     modelsUrl: 'https://openrouter.ai/api/v1/models',
-    models: (body) => unique((body.data ?? []).map((m) => m.id)),
+    models: (body) =>
+      unique(
+        (body.data ?? [])
+          .filter(
+            (m) =>
+              !m.architecture?.output_modalities?.includes('image') ||
+              m.architecture?.output_modalities?.includes('text'),
+          )
+          .map((m) => m.id),
+      ),
+    imageModels: (body) =>
+      unique(
+        (body.data ?? [])
+          .filter((m) => m.architecture?.output_modalities?.includes('image'))
+          .map((m) => m.id),
+      ),
   },
 };
 
@@ -76,7 +102,7 @@ const invalidKey = (provider) =>
 
 /**
  * Verifies an API key against its provider. `fetchImpl` is injectable for tests.
- * Resolves to `{ models }`; throws 422 for a rejected key and 502 when the
+ * Resolves to `{ models, imageModels }`; throws 422 for a rejected key and 502 when the
  * provider cannot be reached.
  */
 export const checkProviderKey = async (provider, apiKey, { fetchImpl = fetch } = {}) => {
@@ -105,32 +131,27 @@ export const checkProviderKey = async (provider, apiKey, { fetchImpl = fetch } =
   }
 
   let body = await response.json().catch(() => ({}));
+  let firstUrl = check.url;
   if (check.modelsUrl) {
     // Listing is a nicety: a failure here must not mark a valid key invalid.
     const listing = await call(check.modelsUrl, check.headers(apiKey)).catch(() => null);
-    if (!listing?.ok) return { models: [] };
+    if (!listing?.ok) return { models: [], imageModels: [] };
     body = await listing.json().catch(() => ({}));
-    const models = [...check.models(body)];
-    let pageUrl = check.nextUrl?.(body, check.modelsUrl);
-    // Providers may expose a long catalogue. Walk every page, but keep listing
-    // failures soft: a valid key remains valid even if discovery is interrupted.
-    while (pageUrl) {
-      const page = await call(pageUrl, check.headers(apiKey)).catch(() => null);
-      if (!page?.ok) break;
-      body = await page.json().catch(() => ({}));
-      models.push(...check.models(body));
-      pageUrl = check.nextUrl?.(body, pageUrl);
-    }
-    return { models: unique(models) };
+    firstUrl = check.modelsUrl;
   }
+
+  // Providers may expose a long catalogue. Walk every page, but keep listing
+  // failures soft: a valid key remains valid even if discovery is interrupted.
   const models = [...check.models(body)];
-  let pageUrl = check.nextUrl?.(body, check.url);
+  const imageModels = [...(check.imageModels?.(body) ?? [])];
+  let pageUrl = check.nextUrl?.(body, firstUrl);
   while (pageUrl) {
     const page = await call(pageUrl, check.headers(apiKey)).catch(() => null);
     if (!page?.ok) break;
     body = await page.json().catch(() => ({}));
     models.push(...check.models(body));
+    imageModels.push(...(check.imageModels?.(body) ?? []));
     pageUrl = check.nextUrl?.(body, pageUrl);
   }
-  return { models: unique(models) };
+  return { models: unique(models), imageModels: unique(imageModels) };
 };

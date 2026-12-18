@@ -1,6 +1,7 @@
 import { getRuntime } from '../agents/runtime.js';
 import { AGENT_LABELS } from '../utils/collaboration.js';
 import { FAILURE_REPLY, logBranchFailure } from '../utils/failure.js';
+import { choiceFor, withAgent } from '../config/llmModels.js';
 import { buildMemory } from '../utils/memory.js';
 import { classifyProviderError } from '../utils/providerErrors.js';
 import { composePrompt } from '../utils/prompt.js';
@@ -102,16 +103,22 @@ export const asStep = (id, node) => async (state, config) => {
       }
     : config;
 
+  // From here on, every model call in this step uses the model the user chose for THIS agent.
+  const agentId = step?.agent ?? id;
   let output;
   try {
-    output = await node(state, watched);
+    output = await node(state, withAgent(watched, agentId));
   } catch (error) {
-    if (!multi || signal?.aborted) throw error;
-    const label = AGENT_LABELS[step?.agent ?? id] ?? id;
-    // The branch's own reason is for the server log; the user gets plain words.
-    logBranchFailure(error, { logger, agent: step?.agent ?? id, step: 'multi' });
+    if (signal?.aborted) throw error;
     // A problem with the user's own key or model is theirs to fix, so say so plainly.
-    const providerProblem = classifyProviderError(error, config?.configurable?.llm);
+    const providerProblem = classifyProviderError(
+      error,
+      choiceFor(config?.configurable?.llm, agentId),
+    );
+    if (!multi) throw providerProblem ?? error;
+    const label = AGENT_LABELS[agentId] ?? id;
+    // The branch's own reason is for the server log; the user gets plain words.
+    logBranchFailure(error, { logger, agent: agentId, step: 'multi' });
     const text =
       providerProblem?.message ??
       `I could not finish the ${label} step. Please try again, or ask in a different way.`;

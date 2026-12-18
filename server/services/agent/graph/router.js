@@ -18,8 +18,10 @@ import { buildRoutingPrompt, parsePlan, planFromHits } from './plan.js';
  * running a whole turn. Returns the plan and how it was reached:
  * forced (chosen in the UI), rules (one obvious deliverable), planner (the
  * model decided) or fallback (the planner failed or said nothing usable).
+ * `config` is the running turn's config: it carries the user's own model, if they chose one.
+ * Without it (the developer page) the free model plans.
  */
-export const decideRoute = async ({ prompt, agent, hasDocuments, history }) => {
+export const decideRoute = async ({ prompt, agent, hasDocuments, history, config }) => {
   const forced = parseAgentName(agent);
   const hits = forced ? [] : detectAgents(prompt);
 
@@ -62,6 +64,7 @@ export const router = async (state, config) => {
     agent: state.agent,
     hasDocuments: state.hasDocuments,
     history: state.messages,
+    config,
   });
   const agents = plan.map((step) => step.agent);
   emit('meta', plan.length > 1 ? { agent: agents[0], agents } : { agent: agents[0] });
