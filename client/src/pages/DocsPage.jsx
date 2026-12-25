@@ -5,27 +5,29 @@ const PDF_URL = "/docs/system-design.pdf";
 
 const chapters = [
   { id: "I", kind: "index", title: "Contents & index", page: 1, file: "index.pdf", summary: "The cover, introduction, table of contents, figure list, and table list." },
-  { id: "1", title: "Introduction", page: 13, summary: "What Omnexa is, the principles behind it, and the technologies it uses." },
-  { id: "2", title: "Product tour", page: 18, summary: "A guided look at the workspace, specialist agents, and generated artifacts." },
-  { id: "3", title: "System architecture", page: 30, summary: "The service topology, request lifecycle, state ownership, and design trade-offs." },
-  { id: "4", title: "Shared backend foundation", page: 35, summary: "Common middleware, configuration, errors, validation, and service lifecycle." },
-  { id: "5", title: "The gateway", page: 40, summary: "How public requests are authenticated, limited, and forwarded to services." },
-  { id: "6", title: "The auth service", page: 44, summary: "Sign-in, sessions, profile preferences, and authentication failure modes." },
-  { id: "7", title: "Chat service and data model", page: 48, summary: "Conversation storage, message structure, ownership checks, and endpoints." },
-  { id: "8", title: "Agent service and graph", page: 53, summary: "The streamed turn lifecycle and the LangGraph execution model." },
-  { id: "9", title: "Routing and orchestration", page: 60, summary: "How requests become plans and how agents share the results of earlier steps." },
-  { id: "10", title: "The agents", page: 67, summary: "The roles, prompts, and output contracts of each specialist agent." },
-  { id: "11", title: "PDF question answering", page: 74, summary: "PDF ingestion, embeddings, retrieval, citations, and answer generation." },
-  { id: "12", title: "PDFs, decks, charts and images", page: 80, summary: "The document generation pipeline, chart validation, and visual assets." },
-  { id: "13", title: "The React client", page: 86, summary: "Frontend structure, Redux state, streaming, artifacts, and accessibility." },
-  { id: "14", title: "API reference", page: 93, summary: "Public endpoints, request shapes, streaming events, and error codes." },
-  { id: "15", title: "Security and privacy", page: 98, summary: "Trust boundaries, authentication, ownership, privacy, and residual risks." },
-  { id: "16", title: "Testing and evaluation", page: 102, summary: "Test strategy, coverage, evaluation results, and lessons from real defects." },
-  { id: "17", title: "Deployment and operations", page: 108, summary: "Local development, Docker, managed hosting, configuration, and troubleshooting." },
-  { id: "18", title: "Limitations and roadmap", page: 112, summary: "Known constraints, additional observations, and recommended next steps." },
-  { id: "A", kind: "appendix", title: "Environment variables", page: 115, summary: "Configuration reference for the client, gateway, and backend services." },
-  { id: "B", kind: "appendix", title: "Prompt catalogue", page: 119, summary: "The model roles, output formats, and safeguards behind the system prompts." },
-  { id: "C", kind: "appendix", title: "Glossary and source map", page: 121, summary: "Key terms and a quick map from system concepts to source files." },
+  { id: "1", title: "Introduction", page: 15, summary: "What Omnexa is, the principles behind it, and the technologies it uses." },
+  { id: "2", title: "Product tour", page: 20, summary: "A guided look at the workspace, specialist agents, and generated artifacts." },
+  { id: "3", title: "System architecture", page: 36, summary: "The service topology, request lifecycle, state ownership, and design trade-offs." },
+  { id: "4", title: "Shared backend foundation", page: 42, summary: "Common middleware, configuration, errors, validation, and service lifecycle." },
+  { id: "5", title: "The gateway", page: 48, summary: "How public requests are authenticated, limited, and forwarded to services." },
+  { id: "6", title: "The auth service", page: 52, summary: "Sign-in, sessions, profile preferences, and authentication failure modes." },
+  { id: "7", title: "Chat service and data model", page: 57, summary: "Conversation storage, message structure, ownership checks, and endpoints." },
+  { id: "8", title: "Agent service and graph", page: 62, summary: "The streamed turn lifecycle and the LangGraph execution model." },
+  { id: "9", title: "Routing and orchestration", page: 69, summary: "How requests become plans and how agents share the results of earlier steps." },
+  { id: "10", title: "The agents", page: 77, summary: "The roles, prompts, and output contracts of each specialist agent." },
+  { id: "11", title: "Bring your own key and models", page: 84, summary: "Using your own provider keys, choosing models per agent, and how keys are protected." },
+  { id: "12", title: "PDF question answering", page: 90, summary: "PDF ingestion, embeddings, retrieval, citations, and answer generation." },
+  { id: "13", title: "PDFs, decks, charts and images", page: 96, summary: "The document generation pipeline, chart validation, and visual assets." },
+  { id: "14", title: "Usage and developer metrics", page: 103, summary: "Token allowance, telemetry, answer grading, routing checks, and the developer page." },
+  { id: "15", title: "The React client", page: 110, summary: "Frontend structure, Redux state, streaming, artifacts, and accessibility." },
+  { id: "16", title: "API reference", page: 119, summary: "Public endpoints, request shapes, streaming events, and error codes." },
+  { id: "17", title: "Security and privacy", page: 125, summary: "Trust boundaries, authentication, ownership, privacy, and residual risks." },
+  { id: "18", title: "Testing and evaluation", page: 131, summary: "Test strategy, coverage, evaluation results, and lessons from real defects." },
+  { id: "19", title: "Deployment and operations", page: 138, summary: "Local development, Docker, managed hosting, configuration, and troubleshooting." },
+  { id: "20", title: "Limitations and roadmap", page: 143, summary: "Known constraints, additional observations, and recommended next steps." },
+  { id: "A", kind: "appendix", title: "Environment variables", page: 147, summary: "Configuration reference for the client, gateway, and backend services." },
+  { id: "B", kind: "appendix", title: "Prompt catalogue", page: 152, summary: "The model roles, output formats, and safeguards behind the system prompts." },
+  { id: "C", kind: "appendix", title: "Glossary and source map", page: 154, summary: "Key terms and a quick map from system concepts to source files." },
 ].map((chapter, index) => ({
   ...chapter,
   file: chapter.file || `section-${String(index).padStart(2, "0")}.pdf`,
@@ -35,9 +37,9 @@ function DocsPage() {
   const [activeId, setActiveId] = useState("I");
   const activeIndex = chapters.findIndex((chapter) => chapter.id === activeId);
   const activeChapter = chapters[activeIndex] || chapters[0];
-  const pageEnd = chapters[activeIndex + 1]?.page - 1 || 122;
-  const printPageStart = activeChapter.page - 12;
-  const printPageEnd = pageEnd - 12;
+  const pageEnd = chapters[activeIndex + 1]?.page - 1 || 156;
+  const printPageStart = activeChapter.page - 14;
+  const printPageEnd = pageEnd - 14;
   const chapterFile = `/docs/chapters/${activeChapter.file}`;
   const viewerUrl = `${chapterFile}#toolbar=0&navpanes=0&view=FitH`;
 
@@ -78,7 +80,7 @@ function DocsPage() {
                 const selected = chapter.id === activeChapter.id;
                 const appendix = chapter.kind === "appendix";
                 return (
-                  <li key={chapter.id} className={appendix && index === 19 ? "lg:mt-4 lg:border-t lg:border-white/7 lg:pt-3" : ""}>
+                  <li key={chapter.id} className={appendix && index === 21 ? "lg:mt-4 lg:border-t lg:border-white/7 lg:pt-3" : ""}>
                     <button
                       type="button"
                       aria-current={selected ? "page" : undefined}
@@ -87,7 +89,7 @@ function DocsPage() {
                     >
                       <span className={`w-5 shrink-0 text-center font-mono text-[10px] ${selected ? "text-indigo-300" : "text-slate-600"}`}>{chapter.id}</span>
                       <span className="truncate text-xs">{chapter.title}</span>
-                      <span className="ml-auto hidden shrink-0 text-[10px] text-slate-600 lg:block">{chapter.kind === "index" ? "Front" : chapter.page - 12}</span>
+                      <span className="ml-auto hidden shrink-0 text-[10px] text-slate-600 lg:block">{chapter.kind === "index" ? "Front" : chapter.page - 14}</span>
                     </button>
                   </li>
                 );
